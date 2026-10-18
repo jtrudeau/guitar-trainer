@@ -58,6 +58,7 @@ Exports `STYLE_CATEGORIES` and `LICKS_BY_STYLE` across 4 style categories (14 co
 - Run the main app with `npm run dev` (port 5000); `npm run build` builds it.
 - `src/styles/workbench.css` supplies the docked instrument console and independently scrolling parchment study desk over the original base styles.
 - The study desk's Playbook, Practice, and Notes & technique views organize existing content without removing it. Keep theory and workout panes accessible when changing these views.
+- “Start workout · 20 min” opens a focused daily session: fretboard recall (4 min), the current progression (7 min), a selected lick with TAB/audio (7 min), and reflection (2 min). Targets are advisory; chord/lick success is self-rated, not microphone-scored. Workout progress and next-day review choices are stored locally in this browser, separately from studio settings.
 - On phones and short windows, the pinned dock is height-bounded and scrolls internally; the library row also shrinks and can be collapsed. Verify short portrait and landscape heights, not only screen widths.
 - The canvas sandbox is isolated from the main app. Keep its untouched Current extraction for comparison; a separate guided voice-leading concept is not part of the integrated workbench.
 1. **Never remove existing features, feels, or stages without asking.** Specifically, preserve all 4 Practice Feels (`drone`, `arpeggio`, `comp`, `two-feel`) AND all 6 Band Jam Grooves (`neosoul`, `funk`, `blues`, `jazz`, `travis`, `ambient`).

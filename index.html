@@ -1251,6 +1251,7 @@
           </div>
           <button type="button" id="workoutReturnButton">Back to the study desk</button>
         </header>
+        <p id="workoutStorageNotice" class="workout-review-notice" role="status" hidden></p>
         <div id="workoutOverview" class="workout-overview">
           <div id="workoutPlanCards" class="workout-plan-cards"></div>
           <div id="workoutReviewNotice" class="workout-review-notice" hidden></div>
@@ -1692,7 +1693,8 @@
       button.textContent = 'Back to study desk';
       button.setAttribute('aria-expanded', 'true');
       button.setAttribute('aria-label', 'Close the workout and return to the study desk');
-      renderWorkoutPanel();
+      if (workoutMemory.session.status === 'active') setWorkoutExerciseStage(workoutMemory.session.stepIndex);
+      else renderWorkoutPanel();
       return;
     }
     pauseWorkoutClock();
@@ -1756,7 +1758,7 @@
     const reviewNotice = document.getElementById('workoutReviewNotice');
     reviewNotice.hidden = reviewIds.length === 0;
     reviewNotice.textContent = reviewIds.length
-      ? `A few minutes are set aside for yesterday’s review: ${reviewIds.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title).join(', ')}.`
+      ? `A few minutes are set aside for your previous review: ${reviewIds.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title).join(', ')}.`
       : '';
     document.getElementById('workoutBeginButton').textContent =
       session.status === 'complete' ? 'Run this workout again' : 'Start today’s workout';
@@ -1779,7 +1781,7 @@
     );
     panel.append(title, score);
     if (reviews.length) {
-      panel.append(workoutNode('p', '', `Queued for another round tomorrow: ${reviews.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title || id).join(', ')}.`));
+      panel.append(workoutNode('p', '', `Queued for your next session: ${reviews.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title || id).join(', ')}.`));
     } else {
       panel.append(workoutNode('p', '', 'Nothing was flagged for review. Your next workout will use a fresh set of fretboard questions.'));
     }
@@ -1797,7 +1799,7 @@
   }
 
   function renderWorkoutQuestion(session, card) {
-    const index = session.answers.length;
+    const index = session.questionIndex || 0;
     if (index >= session.questions.length) {
       card.append(workoutNode('p', 'workout-question', `Recall score: ${session.answers.filter(answer => answer?.correct).length} / 5`));
       card.append(workoutNode('div', 'workout-drill-copy', 'Now voice your answer aloud on the guitar before moving to the progression round.'));
@@ -1860,6 +1862,7 @@
     const stepLabel = workoutNode('p', 'workout-kicker', `DRILL ${session.stepIndex + 1} OF ${WORKOUT_BLOCKS.length} · ${block.minutes} MINUTES${review ? ' · REVIEW' : ''}`);
     const title = workoutNode('h3', '', block.title);
     title.id = 'workoutExerciseTitle';
+    title.tabIndex = -1;
     card.append(stepLabel, title);
 
     if (block.id === 'fretboard') {
@@ -1889,7 +1892,15 @@
       const lick = getActiveLick();
       card.append(workoutNode('p', '', 'Hear the phrase once at full speed, slow it down with the instrument controls, then try it from memory before playing along again.'));
       card.append(workoutNode('p', 'workout-lick-title', lick?.title || 'Selected lick'));
-      card.append(workoutNode('div', 'workout-drill-copy', 'For a second round, transpose the phrase to a nearby key. You can use the Stage 05 playback and clickable TAB above.'));
+      const playback = workoutNode('div', 'workout-action-row');
+      for (const [label, target] of [['Hear lick', 'playLickBtn'], ['Hear slowly · 55%', 'slowLickBtn'], ['Pause / resume', 'pauseBtn'], ['Stop', 'stopLickBtn']]) {
+        const button = workoutNode('button', '', label);
+        button.type = 'button';
+        button.dataset.workoutPlayback = target;
+        playback.append(button);
+      }
+      card.append(playback, workoutNode('pre', 'workout-tab', lick?.tab || ''));
+      card.append(workoutNode('div', 'workout-drill-copy', 'Listen once. Play the first half slowly three times, then the second half. Join them without a gap and play the whole phrase from memory. Finally, change its last two notes to make your own response.'));
       const actions = workoutNode('div', 'workout-action-row');
       actions.append(
         workoutRatingButton('I played it from memory', 'solid'),
@@ -1957,7 +1968,7 @@
     }
     session.stepIndex += 1;
     saveWorkoutMemory();
-    if (session.stepIndex < WORKOUT_BLOCKS.length - 1) {
+    if (session.stepIndex < WORKOUT_BLOCKS.length) {
       setWorkoutExerciseStage(session.stepIndex);
     } else {
       renderWorkoutPanel();
@@ -1972,6 +1983,10 @@
     state.isPlaying = false;
     state.isPaused = false;
     state.pausedLitNotes = [];
+    clearScheduledAudioTimers();
+    document.getElementById('playBtn').textContent = '▶ Play Groove';
+    document.getElementById('playBtn').classList.remove('active-toggle');
+    syncPauseButtons();
     if (state.isPlayingLick || state.lickStepTimers.length || state.lickLoopTimerId) {
       stopLickPlayback(true);
     }
@@ -2068,9 +2083,9 @@
     const answerButton = event.target.closest('[data-workout-choice]');
     if (answerButton && !answerButton.disabled) {
       const session = ensureTodayWorkout();
-      const questionIndex = session.answers.length;
+      const questionIndex = session.questionIndex || 0;
       const question = session.questions[questionIndex];
-      if (!question) return;
+      if (!question || session.answers[questionIndex]) return;
       const choice = Number(answerButton.dataset.workoutChoice);
       session.answers.push({ choice, correct: choice === question.correctFret });
       saveWorkoutMemory();
@@ -2080,8 +2095,17 @@
     }
 
     if (event.target.closest('[data-workout-next-question]')) {
+      const session = ensureTodayWorkout();
+      session.questionIndex = (session.questionIndex || 0) + 1;
+      saveWorkoutMemory();
       renderWorkoutPanel();
       document.getElementById('workoutExerciseTitle')?.focus();
+      return;
+    }
+
+    const playback = event.target.closest('[data-workout-playback]');
+    if (playback) {
+      document.getElementById(playback.dataset.workoutPlayback)?.click();
       return;
     }
 
@@ -3222,6 +3246,7 @@
 
   document.querySelectorAll('[data-workspace-view]').forEach(button => {
     button.addEventListener('click', () => {
+      closeWorkoutView(button.dataset.workspaceView);
       document.querySelector('.detail-workspace').dataset.view = button.dataset.workspaceView;
       document.querySelectorAll('[data-workspace-view]').forEach(tab => {
         const active = tab === button;

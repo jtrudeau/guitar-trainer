@@ -181,6 +181,7 @@ button.pause-btn.paused-active { background: #e0ad60; color: #2f2115; }
 .workout-action-row button { min-height: 39px; padding: 8px 13px; }
 .workout-action-row button[data-workout-rating="review"] { background: #f3e7d3; color: #604222; border: 1px solid #bd9f76; }
 .workout-lick-title { margin: 12px 0 0; color: #49341f; font: 600 1.05rem var(--font-display); }
+.workout-tab { max-width: 100%; overflow-x: auto; padding: 14px; background: #e9dec8; color: #42301f; font: .78rem/1.65 var(--font-mono); border-radius: 8px; }
 .workout-reflection { display: block; width: 100%; min-height: 86px; margin-top: 14px; padding: 11px 13px; resize: vertical; background: #fffaf0; color: #392b21; border: 1px solid #bea782; border-radius: 8px; font: 400 .88rem var(--font-body); }
 .workout-completion { padding: clamp(19px, 4vw, 38px); border: 1px solid #b6aa83; border-radius: 12px; background: linear-gradient(135deg,#eef0df,#e2e8d5); }
 .workout-completion h3 { margin: 0 0 6px; color: #344531; font: 600 1.55rem var(--font-display); }

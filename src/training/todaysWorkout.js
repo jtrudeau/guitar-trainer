@@ -40,7 +40,7 @@ function makeQuestion(random) {
   const correctFret = Math.floor(random() * 13);
   const targetNote = NOTES[(STRING_MIDI[stringIndex] + correctFret) % 12];
   const distractors = shuffle(
-    Array.from({ length: 13 }, (_, fret) => fret).filter(fret => fret !== correctFret),
+    Array.from({ length: 13 }, (_, fret) => fret).filter(fret => fret % 12 !== correctFret % 12),
     random
   ).slice(0, 3);
   const choices = shuffle([correctFret, ...distractors], random);
@@ -96,6 +96,7 @@ export function createDailyWorkout(dayKey = getLocalDayKey(), reviewQueue = {}) 
     elapsedSeconds: 0,
     startedAt: null,
     answers: [],
+    questionIndex: 0,
     ratings: {},
     notes: '',
     reviewing,

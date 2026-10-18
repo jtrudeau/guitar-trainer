@@ -42,6 +42,17 @@ test('a missed fretboard question is repeated first in the next workout', () => 
   assert.deepEqual(Object.keys(next.reviewing).sort(), ['fretboard', 'lick']);
 });
 
+test('open string and twelfth fret never appear as competing correct answers', () => {
+  for (let day = 1; day <= 365; day++) {
+    for (const question of createFretboardQuiz(`practice-day-${day}`)) {
+      const correctChoices = question.choices.filter(fret =>
+        NOTES[(STRING_MIDI[question.stringIndex] + fret) % 12] === question.targetNote
+      );
+      assert.deepEqual(correctChoices, [question.correctFret]);
+    }
+  }
+});
+
 test('review scheduling respects the local calendar day', () => {
   assert.equal(nextLocalDayKey('2026-10-31'), '2026-11-01');
   assert.equal(getLocalDayKey('2026-10-18T23:00:00Z'), '2026-10-18');
