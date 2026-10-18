@@ -1,0 +1,2867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Guitar Mastery Studio — Fretboard, Triads, CAGED, Voice Leading &amp; Style Book</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #13110f;
+      --panel: #1d1916;
+      --panel-raised: #26201c;
+      --border: #362e28;
+      --border-subtle: #2b241f;
+      --text: #f4eee4;
+      --muted: #a69b8d;
+      --accent: #d48c3b;
+      --accent-soft: rgba(212, 140, 59, 0.16);
+      --root: #d65a47;
+      --third: #e5a93b;
+      --fifth: #5c9c73;
+      --seventh: #9d74b0;
+      --common-tone: #5c9c73;
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12px 18px 28px;
+      background: radial-gradient(circle at 50% 0%, #211c17 0%, var(--bg) 70%);
+      color: var(--text);
+      font-family: var(--font-sans);
+      min-height: 100vh;
+    }
+
+    .studio {
+      max-width: 1380px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* ==========================================================================
+       PINNED TOP DECK: Header + Transport + Fretboard Visualizer (Zero Scroll)
+       ========================================================================== */
+    .pinned-visualizer-deck {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(19, 17, 15, 0.96);
+      backdrop-filter: blur(10px);
+      padding-top: 4px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 1.28rem;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+
+    .brand .layout-badge {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .stage-tabs {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      background: var(--panel);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    .stage-tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      font-size: 0.81rem;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .stage-tab:hover { color: var(--text); }
+
+    .stage-tab.active {
+      background: var(--panel-raised);
+      color: var(--accent);
+      border-color: var(--border);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+    }
+
+    .stage-tab .step-num {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      opacity: 0.75;
+      margin-right: 4px;
+    }
+
+    /* Unified Fretboard + Contextual Controls Card */
+    .fretboard-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 10px 14px 10px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .workbench-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .control-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .field {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    select, button, input[type="range"], input[type="search"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 7px;
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      font-weight: 500;
+    }
+
+    select:focus, button:focus, input[type="search"]:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    button:hover {
+      border-color: var(--muted);
+      background: var(--panel-raised);
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #16120e;
+      font-weight: 700;
+    }
+
+    button.primary:hover { filter: brightness(1.08); }
+
+    button.pause-btn {
+      background: #2b231b;
+      border-color: #6b5237;
+      color: #ffd599;
+      font-weight: 700;
+    }
+
+    button.pause-btn.paused-active {
+      background: #e5a93b;
+      border-color: #ffd599;
+      color: #16120e;
+      box-shadow: 0 0 12px rgba(229, 169, 59, 0.45);
+    }
+
+    button.active-toggle {
+      background: var(--panel-raised);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    button.mic-live {
+      background: #b93829;
+      border-color: #e05342;
+      color: #fff;
+    }
+
+    /* Interval Filter Pills (Stage 1) */
+    .interval-pills {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .intv-pill {
+      padding: 4px 8px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      opacity: 0.45;
+    }
+
+    .intv-pill.on {
+      opacity: 1;
+      color: var(--text);
+    }
+
+    .intv-pill[data-deg="1"].on { border-color: var(--root); background: rgba(214, 90, 71, 0.22); }
+    .intv-pill[data-deg="3"].on { border-color: var(--third); background: rgba(229, 169, 59, 0.22); }
+    .intv-pill[data-deg="5"].on { border-color: var(--fifth); background: rgba(92, 156, 115, 0.22); }
+    .intv-pill[data-deg="7"].on { border-color: var(--seventh); background: rgba(157, 116, 176, 0.25); }
+
+    .seg-switch {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+    }
+
+    .seg-btn.active {
+      background: var(--panel-raised);
+      color: var(--accent);
+    }
+
+    .bpm-readout {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--accent);
+      min-width: 48px;
+    }
+
+    .beat-dots {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .beat-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #2d2620;
+      border: 1px solid var(--border);
+      transition: 0.1s;
+    }
+
+    .beat-dot.active {
+      background: var(--third);
+      border-color: var(--third);
+      transform: scale(1.25);
+      box-shadow: 0 0 8px var(--third);
+    }
+
+    .beat-dot.downbeat.active {
+      background: var(--root);
+      border-color: var(--root);
+      box-shadow: 0 0 10px var(--root);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      max-height: 215px;
+      height: auto;
+      cursor: pointer;
+    }
+
+    /* Live 6-String Voicing & Legend Footer inside Pinned Fretboard Card */
+    .fretboard-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-subtle);
+      font-size: 0.76rem;
+      color: var(--muted);
+    }
+
+    .voicing-readout-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .voicing-strip-label {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .string-chip {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .string-chip.muted-string {
+      opacity: 0.38;
+      color: var(--muted);
+    }
+
+    .legend-items {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .dot-swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    .live-note-pill {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       BOTTOM DECK: Scalable Master-Detail Workbench (Sidebar + Active Workspace)
+       ========================================================================== */
+    .studio-split-deck {
+      display: grid;
+      grid-template-columns: 275px 1fr;
+      gap: 14px;
+      align-items: start;
+    }
+
+    .studio-split-deck.sidebar-collapsed {
+      grid-template-columns: 1fr;
+    }
+
+    @media (max-width: 980px) {
+      .studio-split-deck {
+        grid-template-columns: 1fr;
+      }
+      .pinned-visualizer-deck {
+        position: static;
+      }
+    }
+
+    /* Left Library Navigator Sidebar */
+    .library-sidebar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      max-height: calc(100vh - 360px);
+      min-height: 360px;
+      overflow-y: auto;
+      position: sticky;
+      top: 345px;
+    }
+
+    .studio-split-deck.sidebar-collapsed .library-sidebar {
+      display: none;
+    }
+
+    .sidebar-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sidebar-title {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .sidebar-search {
+      width: 100%;
+      padding: 6px 9px;
+      font-size: 0.79rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+    }
+
+    .nav-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-group-header {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      padding: 6px 4px 2px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .nav-group:first-of-type .nav-group-header {
+      border-top: none;
+      padding-top: 2px;
+    }
+
+    .nav-item-btn {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: 1px solid transparent;
+      padding: 7px 9px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      color: #dcd3c6;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      line-height: 1.3;
+    }
+
+    .nav-item-btn:hover {
+      background: var(--panel-raised);
+      border-color: var(--border);
+    }
+
+    .nav-item-btn.active {
+      background: rgba(212, 140, 59, 0.16);
+      border-color: var(--accent);
+      color: #ffd599;
+    }
+
+    .nav-item-sub {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    /* Right Active Detail Workspace */
+    .detail-workspace {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Stage 4: Progression & Voice-Leading Strip */
+    .voice-leading-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .voice-leading-panel.visible { display: flex; }
+
+    .progression-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 780px) {
+      .progression-strip {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .chord-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chord-card:hover { border-color: var(--muted); }
+
+    .chord-card.active {
+      background: var(--panel-raised);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .chord-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .chord-symbol {
+      font-family: var(--font-display);
+      font-size: 1.2rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .chord-roman {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+    }
+
+    .chord-voicing-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .chord-selects {
+      display: flex;
+      gap: 5px;
+    }
+
+    .chord-selects select {
+      flex: 1;
+      padding: 4px 6px;
+      font-size: 0.76rem;
+    }
+
+    .motion-strip {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .motion-top-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .motion-title {
+      font-size: 0.77rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 700;
+      font-family: var(--font-mono);
+    }
+
+    .motion-voices {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .voice-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 9px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .voice-pill.common {
+      border-color: var(--common-tone);
+      background: rgba(92, 156, 115, 0.14);
+    }
+
+    .delta-badge {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-size: 0.71rem;
+      background: var(--panel-raised);
+      color: var(--accent);
+    }
+
+    .voice-pill.common .delta-badge {
+      background: rgba(92, 156, 115, 0.28);
+      color: #8fd4a6;
+    }
+
+    /* Dynamic Concrete Transition Coach inside Stage 4 */
+    .transition-coach-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    @media (max-width: 900px) {
+      .transition-coach-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .coach-box {
+      background: rgba(19, 17, 15, 0.6);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #e6dfd5;
+    }
+
+    .coach-box-title {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .coach-box code {
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
+      background: var(--panel-raised);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #ffd599;
+    }
+
+    /* Lesson & Lick Cards */
+    .lesson-studio, .licks-studio {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    }
+
+    .licks-studio { display: none; }
+    .licks-studio.visible { display: flex; }
+
+    .workspace-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .lesson-header-block h2 {
+      margin: 0;
+      font-family: var(--font-display);
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .lesson-header-block p {
+      margin: 3px 0 0;
+      font-size: 0.83rem;
+      color: var(--muted);
+    }
+
+    .lesson-presets-bar {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+
+    .lesson-presets-label {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      margin-right: 4px;
+      font-weight: 700;
+    }
+
+    .lesson-preset-btn {
+      background: var(--panel-raised);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 0.79rem;
+      font-weight: 600;
+    }
+
+    .lesson-preset-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .lesson-preset-btn.active-preset {
+      border-color: var(--accent);
+      background: rgba(212, 140, 59, 0.2);
+      color: #ffd599;
+    }
+
+    .tab-sheet-card {
+      background: #120f0d;
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .tab-sheet-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .tab-ascii {
+      margin: 0;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: #f4eee4;
+      overflow-x: auto;
+      padding: 9px 12px;
+      background: rgba(29, 25, 22, 0.75);
+      border-radius: 7px;
+      border-left: 3px solid var(--accent);
+      letter-spacing: 0.02em;
+    }
+
+    .lick-steps-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 6px;
+    }
+
+    .lick-step-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 8px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .lick-step-card:hover {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .lick-step-card.playing {
+      background: rgba(212, 140, 59, 0.26);
+      border-color: #ffd599;
+      box-shadow: 0 0 12px rgba(212, 140, 59, 0.42);
+      transform: translateY(-2px);
+    }
+
+    .step-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      color: var(--muted);
+    }
+
+    .step-role-tag {
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 0.69rem;
+      color: #14110f;
+    }
+
+    .step-main {
+      font-family: var(--font-mono);
+      font-size: 0.81rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .step-tech {
+      font-size: 0.72rem;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lesson-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .lesson-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .lesson-card-pane {
+      background: rgba(19, 17, 15, 0.55);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .pane-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .lesson-prose {
+      font-size: 0.87rem;
+      line-height: 1.58;
+      color: #e6dfd5;
+    }
+
+    .lesson-prose code, .watch-list code {
+      font-family: var(--font-mono);
+      font-size: 0.79rem;
+      background: var(--panel-raised);
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #f3c683;
+    }
+
+    .watch-box {
+      margin-top: 2px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .watch-list {
+      margin: 6px 0 0;
+      padding-left: 17px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      color: #dcd3c6;
+    }
+
+    .exercise-title {
+      font-family: var(--font-display);
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin: 0;
+    }
+
+    .exercise-steps {
+      font-size: 0.85rem;
+      line-height: 1.58;
+      color: #e3dacb;
+      margin: 0;
+    }
+
+    .cando-box {
+      margin-top: auto;
+      background: rgba(92, 156, 115, 0.12);
+      border: 1px solid rgba(92, 156, 115, 0.4);
+      border-radius: 9px;
+      padding: 10px 12px;
+      font-size: 0.81rem;
+      line-height: 1.48;
+      color: #d7ece0;
+    }
+
+    .cando-box strong {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #8fd4a6;
+      display: block;
+      margin-bottom: 2px;
+    }
+  </style>
+  <link href="./redesign.css" rel="stylesheet">
+</head>
+<body>
+<div class="studio">
+  <!-- ========================================================================
+       PINNED TOP VISUALIZER DECK (Fretboard + Controls Always in View)
+       ======================================================================== -->
+  <div class="pinned-visualizer-deck">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Guitar Mastery Studio</h1>
+        <span class="layout-badge">Pinned Fretboard + Split Curriculum Workbench (Spacebar = Pause/Resume)</span>
+      </div>
+      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+        <nav class="stage-tabs">
+          <button class="stage-tab active" data-stage="foundation">
+            <span class="step-num">01</span>Fretboard &amp; Intervals
+          </button>
+          <button class="stage-tab" data-stage="triads">
+            <span class="step-num">02</span>Triads &amp; 7th Voicings
+          </button>
+          <button class="stage-tab" data-stage="caged">
+            <span class="step-num">03</span>CAGED &amp; Scales
+          </button>
+          <button class="stage-tab" data-stage="voiceleading">
+            <span class="step-num">04</span>Voice Leading Studio
+          </button>
+          <button class="stage-tab" data-stage="licks">
+            <span class="step-num">05</span>Licks &amp; Style Book
+          </button>
+        </nav>
+        <button id="toggleSidebarBtn" title="Show or hide the left Curriculum & Style Library sidebar">📚 Library</button>
+      </div>
+    </header>
+
+    <div class="fretboard-card">
+      <!-- Contextual Controls & Master Audio Transport -->
+      <section class="workbench-bar">
+        <!-- Left: Contextual Stage Controls -->
+        <div class="control-cluster">
+          <!-- Stage 5 Only: Quick Style Switcher & Lick Player -->
+          <div class="field" id="ctrlLicksBar" style="display:none;">
+            <label>Style</label>
+            <select id="styleCategorySelect">
+              <option value="blues">🎸 Simple Blues Licks</option>
+              <option value="garcia">⚡ Jerry Garcia Lines</option>
+              <option value="bluegrass">🪕 Basic Bluegrass</option>
+              <option value="farran">✨ Alex Farran Soul &amp; Blues</option>
+            </select>
+            <button id="playLickToolbarBtn" class="primary" title="Play active lick at 100% tempo">▶ Play Lick</button>
+            <button id="slowLickToolbarBtn" title="Play active lick at 55% slow practice speed">🐢 Slow (55%)</button>
+            <button id="loopLickToolbarBtn" title="Continuously loop the active lick">🔁 Loop</button>
+          </div>
+
+          <!-- Root & Quality (Stages 1, 2, 3) -->
+          <div class="field" id="ctrlRootQuality">
+            <label>Chord</label>
+            <select id="rootSelect"></select>
+            <select id="qualitySelect">
+              <option value="maj">Major (1-3-5)</option>
+              <option value="min">Minor (1-b3-5)</option>
+              <option value="dom7">Dom 7 (1-3-5-b7)</option>
+              <option value="maj7">Maj 7 (1-3-5-7)</option>
+              <option value="min7">Min 7 (1-b3-5-b7)</option>
+              <option value="dim7">Half-Dim m7b5</option>
+            </select>
+          </div>
+
+          <!-- Stage 1 Only: Clickable Interval Filter Pills -->
+          <div class="field" id="ctrlIntervalPills">
+            <label>Degrees</label>
+            <div class="interval-pills">
+              <button class="intv-pill on" data-deg="1" title="Toggle Root (1)">1</button>
+              <button class="intv-pill on" data-deg="3" title="Toggle Third (3 / b3)">3</button>
+              <button class="intv-pill on" data-deg="5" title="Toggle Fifth (5 / b5)">5</button>
+              <button class="intv-pill on" data-deg="7" title="Toggle Seventh (7 / b7)">7</button>
+            </div>
+          </div>
+
+          <!-- Stage 4 Only: Progression Preset -->
+          <div class="field" id="ctrlProgression" style="display:none;">
+            <label>Progression</label>
+            <select id="presetSelect"></select>
+            <button id="loopPairBtn" title="Loop all 4 chords or isolate chords 1 & 2">Loop: All 4</button>
+          </div>
+
+          <!-- String Set Filter (Stages 1, 2, 4 — Supports All 6 Strings!) -->
+          <div class="field" id="ctrlStrings">
+            <label>Strings</label>
+            <select id="stringSetSelect">
+              <option value="all">All 6 Strings (E2–E4)</option>
+              <option value="0,1,2,3">4 Strings: D-G-B-E (Drop-2)</option>
+              <option value="1,2,3,4">4 Strings: A-D-G-B (Drop-2)</option>
+              <option value="0,1,2">3 Strings: G-B-E (High)</option>
+              <option value="1,2,3">3 Strings: D-G-B (Mid)</option>
+              <option value="2,3,4">3 Strings: A-D-G (Low-Mid)</option>
+              <option value="3,4,5">3 Strings: E-A-D (Bass)</option>
+            </select>
+          </div>
+
+          <!-- Stage 2 Only: Inversion Filter & Shape Stepper -->
+          <div class="field" id="ctrlTriads" style="display:none;">
+            <label>Inversion</label>
+            <select id="inversionSelect">
+              <option value="all">All Positions</option>
+              <option value="root">Root Pos</option>
+              <option value="1st">1st Inversion</option>
+              <option value="2nd">2nd Inversion</option>
+            </select>
+            <button id="prevShapeBtn" title="Step to lower shape on the neck">◀ Prev</button>
+            <button id="nextShapeBtn" title="Step to next shape up the neck">Next ▶</button>
+            <button id="allShapesBtn" style="display:none;">All Shapes</button>
+          </div>
+
+          <!-- Stage 3 Only: CAGED Box, Arpeggio & Scale Overlay -->
+          <div class="field" id="ctrlCaged" style="display:none;">
+            <label>CAGED Box</label>
+            <select id="cagedSelect">
+              <option value="E">E Shape Box</option>
+              <option value="D">D Shape Box</option>
+              <option value="C">C Shape Box</option>
+              <option value="A">A Shape Box</option>
+              <option value="G">G Shape Box</option>
+              <option value="all">Full Neck</option>
+            </select>
+            <label style="margin-left:2px;">Layer</label>
+            <select id="scaleOverlaySelect">
+              <option value="none">Chord Tones Only (Arpeggio)</option>
+              <option value="auto" selected>Auto Pentatonic / Mode</option>
+              <option value="maj_pent">Major Pentatonic</option>
+              <option value="min_pent">Minor Pentatonic</option>
+              <option value="dorian">Dorian Mode</option>
+              <option value="mixolydian">Mixolydian Mode</option>
+              <option value="ionian">Major (Ionian)</option>
+              <option value="aeolian">Natural Minor</option>
+            </select>
+          </div>
+
+          <!-- Playable Hand Position Anchor (Stages 1, 2, 4) -->
+          <div class="field" id="ctrlAnchor">
+            <label>Play Zone</label>
+            <button id="anchorDownBtn" title="Shift playable hand position lower on the neck">◀</button>
+            <span class="bpm-readout" id="anchorReadout" style="text-align:center;">Fret 5</span>
+            <button id="anchorUpBtn" title="Shift playable hand position higher on the neck">▶</button>
+          </div>
+
+          <!-- Dot Label Switch: Intervals vs Note Names -->
+          <div class="field">
+            <label>Dots</label>
+            <div class="seg-switch">
+              <button class="seg-btn active" id="modeIntervalsBtn" title="Show scale degrees (1, 3, 5, b7) inside dots">1-3-5</button>
+              <button class="seg-btn" id="modeNotesBtn" title="Show note names (C, E, G, Bb) inside dots">C-E-G</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Master Audio Transport (With Pause / Resume + Stop!) -->
+        <div class="control-cluster">
+          <button id="strumBtn" title="Strum active voicing across all active strings in the Play Zone">🎸 Strum</button>
+          <button id="arpBtn" title="Arpeggiate active chord or full CAGED box from low to high E4 and back">🎵 Arp</button>
+          <button id="playBtn" class="primary" title="Start or Stop the active Practice Feel / Jam Groove">▶ Play Groove</button>
+          <button id="pauseBtn" class="pause-btn" title="Pause / Resume groove or lick and keep active notes lit on the fretboard (Spacebar)">⏸ Pause</button>
+          <select id="grooveSelect" title="Select Practice Feel (Drone / Arpeggiator) or Band Jam Groove">
+            <optgroup label="Practice Feels (Drone &amp; Arpeggio)">
+              <option value="drone">Feel: Slow Drone (Root + 5th)</option>
+              <option value="arpeggio">Feel: Arpeggiator</option>
+              <option value="comp">Feel: Strum &amp; Pick</option>
+              <option value="two-feel">Feel: Two-Feel Bass</option>
+            </optgroup>
+            <optgroup label="Band Jam Grooves">
+              <option value="neosoul">Groove: Neo-Soul Pocket</option>
+              <option value="funk">Groove: Funk / Dorian 16th</option>
+              <option value="blues">Groove: 12/8 Slow Blues</option>
+              <option value="jazz">Groove: Walking Jazz Swing</option>
+              <option value="travis">Groove: Travis Fingerpicking</option>
+              <option value="ambient">Groove: Ambient Chord Pad</option>
+            </optgroup>
+          </select>
+          <button id="drumsBtn" class="active-toggle" title="Toggle drums / metronome pulse on or off">🥁</button>
+          <div class="field">
+            <input type="range" id="bpmSlider" min="25" max="115" value="68" style="width:68px;" />
+            <span class="bpm-readout" id="bpmVal">68 BPM</span>
+          </div>
+          <div class="beat-dots" id="beatIndicatorBar"></div>
+          <button id="micBtn" title="Light up notes played on your physical guitar">🎙️</button>
+        </div>
+      </section>
+
+      <!-- Rosewood Fretboard Canvas -->
+      <canvas id="fretboard" width="1220" height="245"></canvas>
+
+      <!-- Live 6-String Voicing Readout + Legend Footer -->
+      <div class="fretboard-footer">
+        <div class="voicing-readout-strip" id="liveVoicingStrip"></div>
+        <div class="legend-items">
+          <span><span class="dot-swatch" style="background:var(--root)"></span>1 Root</span>
+          <span><span class="dot-swatch" style="background:var(--third)"></span>3 / b3</span>
+          <span><span class="dot-swatch" style="background:var(--fifth)"></span>5 / b5</span>
+          <span><span class="dot-swatch" style="background:var(--seventh)"></span>7 / b7 / 6</span>
+          <span id="legendScale" style="display:none;"><span class="dot-swatch" style="background:rgba(244,238,228,0.25); border:1px solid #a69b8d;"></span>Scale</span>
+          <span id="legendVoiceLeading" style="display:none;"><span class="dot-swatch" style="border:2px dashed #e5a93b; background:transparent;"></span>Next Target</span>
+          <span class="live-note-pill" id="liveNoteReadout">Ready — Click any fret or press Play</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================================
+       SCALABLE MASTER-DETAIL WORKBENCH (Left Library + Right Active Studio)
+       ======================================================================== -->
+  <div class="studio-split-deck" id="studioSplitDeck">
+    <!-- Left Sidebar: Scalable Curriculum & Style Library Navigator -->
+    <aside class="library-sidebar" id="librarySidebar">
+      <div class="sidebar-header">
+        <span class="sidebar-title" id="sidebarModeTitle">Curriculum &amp; Style Library</span>
+        <div class="seg-switch">
+          <button class="seg-btn active" id="navScopeStageBtn" title="Show items for current stage">Stage</button>
+          <button class="seg-btn" id="navScopeAllBtn" title="Browse all lessons &amp; licks across all 5 stages">All (26)</button>
+        </div>
+      </div>
+      <input type="search" id="librarySearchInput" class="sidebar-search" placeholder="🔍 Search lessons, licks, keys..." />
+      <div id="libraryNavList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </aside>
+
+    <!-- Right Workspace: Active Lesson, TAB, or Voice Leading Studio -->
+    <main class="detail-workspace">
+      <!-- Stage 4 Only: Progression & Concrete Voice-Leading Workbench -->
+      <section class="voice-leading-panel" id="voiceLeadingPanel">
+        <div class="progression-strip" id="progressionStrip"></div>
+
+        <div class="motion-strip">
+          <div class="motion-top-row">
+            <div class="motion-title" id="motionTitle">String-by-String Voice Motion to Next Chord</div>
+            <div class="motion-voices" id="motionVoices"></div>
+          </div>
+
+          <!-- Dynamic Concrete Fret-by-Fret Coach (Updates Live for Current Chord Pair & String Set) -->
+          <div class="transition-coach-grid">
+            <div class="coach-box">
+              <div class="coach-box-title">1. Anchor Fingers (Common Tones — Hold Down)</div>
+              <div id="coachAnchorsText"></div>
+            </div>
+            <div class="coach-box">
+              <div class="coach-box-title">2. Guide-Tone &amp; Moving Finger Shifts</div>
+              <div id="coachGuideText"></div>
+            </div>
+            <div class="coach-box">
+              <div class="coach-box-title">3. Soloist Beat-4 Target Note</div>
+              <div id="coachTargetText"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stage 5 Only: Licks & Style Book (Blues, Jerry Garcia, Bluegrass, Alex Farran) -->
+      <section class="licks-studio" id="licksStudio">
+        <div class="workspace-header-row">
+          <div class="lesson-header-block">
+            <h2 id="lickTitle"></h2>
+            <p id="lickSubtitle"></p>
+          </div>
+          <div class="control-cluster">
+            <button id="playLickBtn" class="primary">▶ Hear Lick (100%)</button>
+            <button id="slowLickBtn">🐢 Practice Slow (55%)</button>
+            <button id="pauseLickBtn" class="pause-btn">⏸ Pause</button>
+            <button id="stopLickBtn">⏹ Stop</button>
+            <button id="loopLickBtn">🔁 Loop Lick</button>
+          </div>
+        </div>
+
+        <!-- Formatted 6-String Tablature + Clickable Step-by-Step Phrase Strip (Right Under Fretboard!) -->
+        <div class="tab-sheet-card">
+          <div class="tab-sheet-header">
+            <span class="pane-kicker">6-String Guitar Tablature &amp; Step-by-Step Phrase Strip (Click any note card to audition &amp; freeze on neck)</span>
+            <span style="font-family:var(--font-mono); font-size:0.73rem; color:var(--muted);">
+              ↓ Down • ↑ Up • h Hammer • p Pull-Off • / Slide • r Release • ~ Vibrato
+            </span>
+          </div>
+          <pre class="tab-ascii" id="lickTabAscii"></pre>
+          <div class="lick-steps-strip" id="lickStepsStrip"></div>
+        </div>
+
+        <!-- Two-Column Concrete Fretboard Breakdown -->
+        <div class="lesson-grid">
+          <div class="lesson-card-pane">
+            <div class="pane-kicker">Exact Fretboard Geometry &amp; Musical Secret</div>
+            <div class="lesson-prose" id="lickSecret"></div>
+            <div class="watch-box">
+              <div class="pane-kicker">Exact Frets &amp; Fingers to Watch</div>
+              <ul class="watch-list" id="lickWatchList"></ul>
+            </div>
+          </div>
+
+          <div class="lesson-card-pane">
+            <div class="pane-kicker">Step-by-Step Physical Practice &amp; Picking</div>
+            <h3 class="exercise-title" id="lickPracticeTitle"></h3>
+            <p class="exercise-steps" id="lickPracticeSteps"></p>
+            <div class="cando-box">
+              <strong>Pro Variation &amp; Application</strong>
+              <span id="lickVariation"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Stages 1–4: Interactive Masterclass Lesson & Concrete Voicing Reference -->
+      <section class="lesson-studio" id="lessonStudio">
+        <div class="workspace-header-row">
+          <div class="lesson-header-block">
+            <h2 id="lessonTitle"></h2>
+            <p id="lessonSubtitle"></p>
+          </div>
+          <div class="lesson-presets-bar">
+            <span class="lesson-presets-label">Apply to Fretboard:</span>
+            <div id="lessonPresetsContainer" style="display:flex; gap:6px; flex-wrap:wrap;"></div>
+          </div>
+        </div>
+
+        <!-- Concrete 6-String Fretboard Reference / Voicing Comparison Chart -->
+        <div class="tab-sheet-card" id="lessonDiagramCard">
+          <div class="tab-sheet-header">
+            <span class="pane-kicker">Exact Fretboard Coordinates &amp; Voicing Reference</span>
+            <span style="font-family:var(--font-mono); font-size:0.73rem; color:var(--muted);">
+              Click any "Apply to Fretboard" button above to load &amp; strum on the neck
+            </span>
+          </div>
+          <pre class="tab-ascii" id="lessonDiagramAscii"></pre>
+        </div>
+
+        <div class="lesson-grid">
+          <div class="lesson-card-pane">
+            <div class="pane-kicker">Exact String, Fret &amp; Finger Breakdown</div>
+            <div class="lesson-prose" id="lessonConcept"></div>
+            <div class="watch-box">
+              <div class="pane-kicker">What to Watch on the Fretboard</div>
+              <ul class="watch-list" id="lessonWatchList"></ul>
+            </div>
+          </div>
+
+          <div class="lesson-card-pane">
+            <div class="pane-kicker">Hands-On Guitar Workout</div>
+            <h3 class="exercise-title" id="exerciseTitle"></h3>
+            <p class="exercise-steps" id="exerciseSteps"></p>
+            <div class="cando-box">
+              <strong>Mastery Check</strong>
+              <span id="exerciseCanDo"></span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<script type="module">
+  import {
+    NOTES,
+    STRING_MIDI,
+    STRING_NAMES,
+    QUALITIES,
+    PRESETS,
+    getStageFretboardModel,
+    resolveDetectedMidiToFretboard,
+    assignFingersToVoicing,
+    buildVoiceLeadingBreakdown
+  } from './src/theory/fretboardSolver.js';
+
+  import {
+    playCleanGuitarNote,
+    strumNotes,
+    arpeggiateNotes,
+    playGrooveStep,
+    setVisualNoteListener,
+    clearScheduledAudioTimers,
+    LiveGuitarInput
+  } from './src/audio/cleanGuitarAudio.js';
+
+  import { LESSONS_BY_STAGE } from './src/lessons/curriculum.js';
+  import { STYLE_CATEGORIES, LICKS_BY_STYLE } from './src/lessons/licksLibrary.js';
+
+  const STORAGE_KEY = 'guitar_mastery_studio_v4';
+
+  const state = {
+    stage: 'foundation',
+    lessonIndexByStage: { foundation: 0, triads: 0, caged: 0, voiceleading: 0 },
+    sidebarCollapsed: false,
+    navScopeAll: false,
+    librarySearch: '',
+    activePresetKey: null,
+    styleCategory: 'blues',
+    lickIndexByStyle: { blues: 0, garcia: 0, bluegrass: 0, farran: 0 },
+    activeLickStepIdx: null,
+    isPlayingLick: false,
+    lickSpeedFactor: 1.0,
+    isLoopingLick: false,
+    lickLoopTimerId: null,
+    lickStepTimers: [],
+    root: 0,
+    quality: 'dom7',
+    stringSet: 'all',
+    activeIntervalMask: { '1': true, '3': true, '5': true, '7': true },
+    inversionFilter: 'all',
+    selectedTriadIdx: null,
+    cagedShape: 'E',
+    scaleOverlay: 'auto',
+    progression: JSON.parse(JSON.stringify(PRESETS[0].chords)),
+    activeChordIdx: 0,
+    loopPairOnly: false,
+    voiceAnchorFret: 5,
+    bpm: 68,
+    beatsPerChord: 4,
+    groovePattern: 'neosoul',
+    drumsEnabled: true,
+    currentBeat: 0,
+    isPlaying: false,
+    isPaused: false,
+    pausedLitNotes: [],
+    timerId: null,
+    showIntervals: true,
+    litNotes: []
+  };
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (saved) {
+      Object.assign(state, saved, {
+        isPlaying: false,
+        isPaused: false,
+        pausedLitNotes: [],
+        timerId: null,
+        isPlayingLick: false,
+        isLoopingLick: false,
+        lickLoopTimerId: null,
+        lickStepTimers: [],
+        activeLickStepIdx: null,
+        litNotes: []
+      });
+      if (!state.activeIntervalMask) {
+        state.activeIntervalMask = { '1': true, '3': true, '5': true, '7': true };
+      }
+      if (!state.lessonIndexByStage) {
+        state.lessonIndexByStage = { foundation: 0, triads: 0, caged: 0, voiceleading: 0 };
+      }
+      if (!state.lickIndexByStyle) {
+        state.lickIndexByStyle = { blues: 0, garcia: 0, bluegrass: 0, farran: 0 };
+      }
+      if (state.lickIndexByStyle.farran === undefined) {
+        state.lickIndexByStyle.farran = 0;
+      }
+    }
+  } catch (_) {}
+
+  function saveState() {
+    try {
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          stage: state.stage,
+          lessonIndexByStage: state.lessonIndexByStage,
+          sidebarCollapsed: state.sidebarCollapsed,
+          navScopeAll: state.navScopeAll,
+          styleCategory: state.styleCategory,
+          lickIndexByStyle: state.lickIndexByStyle,
+          root: state.root,
+          quality: state.quality,
+          stringSet: state.stringSet,
+          activeIntervalMask: state.activeIntervalMask,
+          cagedShape: state.cagedShape,
+          scaleOverlay: state.scaleOverlay,
+          progression: state.progression,
+          voiceAnchorFret: state.voiceAnchorFret,
+          bpm: state.bpm,
+          groovePattern: state.groovePattern,
+          drumsEnabled: state.drumsEnabled,
+          showIntervals: state.showIntervals
+        })
+      );
+    } catch (_) {}
+  }
+
+  function getActiveLick() {
+    const list = LICKS_BY_STYLE[state.styleCategory] || LICKS_BY_STYLE.blues;
+    const idx = state.lickIndexByStyle[state.styleCategory] || 0;
+    return list[idx] || list[0];
+  }
+
+  function clearLickPlaybackTimers() {
+    state.lickStepTimers.forEach(t => clearTimeout(t));
+    state.lickStepTimers = [];
+    clearScheduledAudioTimers();
+  }
+
+  function stopLickPlayback(resetStep = true) {
+    state.isPlayingLick = false;
+    state.isLoopingLick = false;
+    if (state.lickLoopTimerId) {
+      clearTimeout(state.lickLoopTimerId);
+      state.lickLoopTimerId = null;
+    }
+    clearLickPlaybackTimers();
+    if (resetStep) {
+      state.activeLickStepIdx = null;
+      state.isPaused = false;
+      state.pausedLitNotes = [];
+      document.querySelectorAll('.lick-step-card').forEach(el => el.classList.remove('playing'));
+    }
+    syncPauseButtons();
+    const loopBtn1 = document.getElementById('loopLickBtn');
+    const loopBtn2 = document.getElementById('loopLickToolbarBtn');
+    if (loopBtn1) loopBtn1.classList.remove('active-toggle');
+    if (loopBtn2) loopBtn2.classList.remove('active-toggle');
+    renderFretboard();
+  }
+
+  function applyActiveLickSetup() {
+    const lick = getActiveLick();
+    if (!lick || !lick.setup) return;
+    state.root = lick.setup.root;
+    state.quality = lick.setup.quality;
+    state.voiceAnchorFret = lick.setup.voiceAnchorFret;
+    state.groovePattern = lick.setup.groovePattern;
+    state.bpm = lick.setup.bpm;
+    syncToolbarInputs();
+  }
+
+  /**
+   * Plays the active lick starting from `startStepIdx` (0 by default, or resumed step after Pause!).
+   * Supports simultaneous double-stop/chord notes sharing the same beat.
+   */
+  function playActiveLick(speedFactor = 1.0, startStepIdx = 0) {
+    clearLickPlaybackTimers();
+    const lick = getActiveLick();
+    if (!lick || !lick.notes.length) return;
+
+    state.isPlayingLick = true;
+    state.isPaused = false;
+    state.pausedLitNotes = [];
+    state.lickSpeedFactor = speedFactor;
+    syncPauseButtons();
+
+    const effectiveBpm = state.bpm * speedFactor;
+    const beatSec = 60 / Math.max(18, effectiveBpm);
+    const baseBeat = lick.notes[startStepIdx] ? lick.notes[startStepIdx].beat : 0;
+
+    let maxEndSec = 0;
+    for (let idx = startStepIdx; idx < lick.notes.length; idx++) {
+      const n = lick.notes[idx];
+      const delaySec = Math.max(0, (n.beat - baseBeat) * beatSec);
+      const durSec = Math.max(0.35, n.dur * beatSec * 1.15);
+      maxEndSec = Math.max(maxEndSec, delaySec + durSec);
+
+      const tId = setTimeout(() => {
+        if (state.isPaused || !state.isPlayingLick) return;
+        state.activeLickStepIdx = idx;
+
+        // Highlight all cards that share this exact beat (so double-stops highlight together!)
+        const activeBeat = n.beat;
+        const simultaneousNotes = lick.notes.filter(sn => Math.abs(sn.beat - activeBeat) < 0.03);
+        state.pausedLitNotes = simultaneousNotes.map(sn => ({
+          s: sn.s,
+          f: sn.f,
+          midi: STRING_MIDI[sn.s] + sn.f
+        }));
+
+        playCleanGuitarNote(
+          STRING_MIDI[n.s] + n.f,
+          0,
+          durSec,
+          0.23,
+          { s: n.s, f: n.f }
+        );
+
+        document.querySelectorAll('.lick-step-card').forEach((card, cIdx) => {
+          const cardNote = lick.notes[cIdx];
+          const isCurrent = cardNote && Math.abs(cardNote.beat - activeBeat) < 0.03;
+          card.classList.toggle('playing', isCurrent);
+        });
+      }, Math.round(delaySec * 1000));
+
+      state.lickStepTimers.push(tId);
+    }
+
+    const endTimer = setTimeout(() => {
+      if (state.isPaused) return;
+      state.isPlayingLick = false;
+      state.activeLickStepIdx = null;
+      document.querySelectorAll('.lick-step-card').forEach(el => el.classList.remove('playing'));
+      syncPauseButtons();
+      if (state.isLoopingLick && state.stage === 'licks') {
+        state.lickLoopTimerId = setTimeout(() => {
+          playActiveLick(speedFactor, 0);
+        }, Math.round(beatSec * 0.8 * 1000));
+      }
+    }, Math.round(maxEndSec * 1000));
+    state.lickStepTimers.push(endTimer);
+  }
+
+  /**
+   * Unified Pause / Resume handler for BOTH Groove/Progression playback AND Lick playback.
+   * When paused, keeps the active notes lit on the fretboard (`state.pausedLitNotes`) indefinitely!
+   */
+  function togglePause() {
+    // Case 1: Currently playing or paused in a Lick (Stage 5)
+    if (state.stage === 'licks' && (state.isPlayingLick || (state.isPaused && state.activeLickStepIdx !== null))) {
+      if (!state.isPaused) {
+        state.isPaused = true;
+        state.isPlayingLick = false;
+        if (state.lickLoopTimerId) {
+          clearTimeout(state.lickLoopTimerId);
+          state.lickLoopTimerId = null;
+        }
+        clearLickPlaybackTimers();
+        const stepNum = (state.activeLickStepIdx ?? 0) + 1;
+        document.getElementById('liveNoteReadout').textContent =
+          `⏸ Paused on Lick Step #${stepNum} — Notes locked on fretboard (Press Resume or Spacebar)`;
+      } else {
+        const resumeIdx = state.activeLickStepIdx !== null ? state.activeLickStepIdx : 0;
+        playActiveLick(state.lickSpeedFactor || 1.0, resumeIdx);
+      }
+      syncPauseButtons();
+      renderFretboard();
+      return;
+    }
+
+    // Case 2: Groove / Progression playback
+    if (state.isPlaying) {
+      if (!state.isPaused) {
+        state.isPaused = true;
+        clearInterval(state.timerId);
+        state.timerId = null;
+        clearScheduledAudioTimers();
+        const model = getStageFretboardModel(state);
+        state.pausedLitNotes = (model.playableVoicing || []).map(n => ({
+          s: n.s,
+          f: n.f,
+          midi: STRING_MIDI[n.s] + n.f
+        }));
+        const chName = `${NOTES[model.activeChord.r]}${QUALITIES[model.activeChord.q].label}`;
+        document.getElementById('liveNoteReadout').textContent =
+          `⏸ Paused on ${chName} (Beat ${state.currentBeat + 1}) — Voicing locked on neck`;
+      } else {
+        state.isPaused = false;
+        state.pausedLitNotes = [];
+        stepBeat();
+        state.timerId = setInterval(stepBeat, (60 / state.bpm) * 1000);
+      }
+      syncPauseButtons();
+      renderFretboard();
+      return;
+    }
+
+    // Case 3: Nothing is playing yet—freeze/lock the current chord voicing on the fretboard so the user can study it!
+    state.isPaused = !state.isPaused;
+    if (state.isPaused) {
+      const model = getStageFretboardModel(state);
+      state.pausedLitNotes = (model.playableVoicing || []).map(n => ({
+        s: n.s,
+        f: n.f,
+        midi: STRING_MIDI[n.s] + n.f
+      }));
+      strumNotes(model.playableVoicing);
+      document.getElementById('liveNoteReadout').textContent =
+        `⏸ Voicing Locked on Fretboard — Click ⏸ Resume to unlock`;
+    } else {
+      state.pausedLitNotes = [];
+      document.getElementById('liveNoteReadout').textContent = `Ready — Click any fret or press Play`;
+    }
+    syncPauseButtons();
+    renderFretboard();
+  }
+
+  function syncPauseButtons() {
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseLickBtn = document.getElementById('pauseLickBtn');
+    const label = state.isPaused ? '▶ Resume' : '⏸ Pause';
+    if (pauseBtn) {
+      pauseBtn.textContent = label;
+      pauseBtn.classList.toggle('paused-active', state.isPaused);
+    }
+    if (pauseLickBtn) {
+      pauseLickBtn.textContent = label;
+      pauseLickBtn.classList.toggle('paused-active', state.isPaused);
+    }
+  }
+
+  let animFrameId = null;
+  setVisualNoteListener(noteEvt => {
+    state.litNotes = state.litNotes.filter(n => !(n.s === noteEvt.s && n.f === noteEvt.f));
+    state.litNotes.push(noteEvt);
+
+    if (!state.isPaused) {
+      const noteName = NOTES[noteEvt.midi % 12] + (Math.floor(noteEvt.midi / 12) - 1);
+      document.getElementById('liveNoteReadout').textContent =
+        `Sounding: ${noteName} (${STRING_NAMES[noteEvt.s]} • Fret ${noteEvt.f})`;
+    }
+
+    if (!animFrameId) {
+      animFrameId = requestAnimationFrame(tickNoteGlowLoop);
+    }
+  });
+
+  function tickNoteGlowLoop() {
+    const now = performance.now();
+    state.litNotes = state.litNotes.filter(n => (now - n.startedAt) < n.duration * 1000);
+    renderFretboard();
+    if (state.litNotes.length > 0) {
+      animFrameId = requestAnimationFrame(tickNoteGlowLoop);
+    } else {
+      animFrameId = null;
+    }
+  }
+
+  const rootSelect = document.getElementById('rootSelect');
+  rootSelect.innerHTML = NOTES.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+  rootSelect.value = String(state.root);
+
+  const presetSelect = document.getElementById('presetSelect');
+  presetSelect.innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p.name}</option>`).join('');
+
+  function syncToolbarInputs() {
+    rootSelect.value = String(state.root);
+    document.getElementById('qualitySelect').value = state.quality;
+    document.getElementById('stringSetSelect').value = state.stringSet;
+    document.getElementById('inversionSelect').value = state.inversionFilter;
+    document.getElementById('cagedSelect').value = state.cagedShape;
+    document.getElementById('scaleOverlaySelect').value = state.scaleOverlay;
+    document.getElementById('bpmSlider').value = String(state.bpm);
+    document.getElementById('bpmVal').textContent = `${state.bpm} BPM`;
+    document.getElementById('grooveSelect').value = state.groovePattern;
+    document.getElementById('drumsBtn').classList.toggle('active-toggle', state.drumsEnabled);
+    document.getElementById('loopPairBtn').textContent = state.loopPairOnly ? 'Loop: Pair 1↔2' : 'Loop: All 4';
+    const styleSel = document.getElementById('styleCategorySelect');
+    if (styleSel) styleSel.value = state.styleCategory;
+    syncPauseButtons();
+  }
+
+  function syncDotTextButtons() {
+    document.getElementById('modeIntervalsBtn').classList.toggle('active', state.showIntervals);
+    document.getElementById('modeNotesBtn').classList.toggle('active', !state.showIntervals);
+  }
+
+  function syncIntervalPills() {
+    document.querySelectorAll('.intv-pill').forEach(btn => {
+      const deg = btn.dataset.deg;
+      btn.classList.toggle('on', state.activeIntervalMask[deg] !== false);
+    });
+  }
+
+  syncToolbarInputs();
+  syncDotTextButtons();
+  syncIntervalPills();
+
+  const guitarInput = new LiveGuitarInput({
+    onNoteOn: ({ midi }) => {
+      const preferredStrings =
+        state.stringSet === 'all' ? [0, 1, 2, 3, 4, 5] : state.stringSet.split(',').map(Number);
+      const pos = resolveDetectedMidiToFretboard(midi, state.voiceAnchorFret, preferredStrings);
+      if (pos) {
+        state.litNotes.push({
+          s: pos.s,
+          f: pos.f,
+          midi,
+          duration: 1.5,
+          startedAt: performance.now()
+        });
+        const noteName = NOTES[midi % 12] + (Math.floor(midi / 12) - 1);
+        document.getElementById('liveNoteReadout').textContent =
+          `Mic Detected: ${noteName} (${STRING_NAMES[pos.s]} • Fret ${pos.f})`;
+        if (!animFrameId) animFrameId = requestAnimationFrame(tickNoteGlowLoop);
+      }
+    }
+  });
+
+  function syncStageVisibility() {
+    const s = state.stage;
+
+    document.querySelectorAll('.stage-tab').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.stage === s);
+    });
+
+    // Note: We NEVER forcibly overwrite `state.stringSet = 'all'` anymore—All 6 Strings works in every stage!
+    syncToolbarInputs();
+    syncIntervalPills();
+
+    document.getElementById('ctrlLicksBar').style.display = s === 'licks' ? 'flex' : 'none';
+    document.getElementById('ctrlRootQuality').style.display =
+      s === 'voiceleading' || s === 'licks' ? 'none' : 'flex';
+    document.getElementById('ctrlIntervalPills').style.display = s === 'foundation' ? 'flex' : 'none';
+    document.getElementById('ctrlProgression').style.display = s === 'voiceleading' ? 'flex' : 'none';
+    document.getElementById('ctrlStrings').style.display =
+      s === 'caged' || s === 'licks' ? 'none' : 'flex';
+    document.getElementById('ctrlTriads').style.display = s === 'triads' ? 'flex' : 'none';
+    document.getElementById('ctrlCaged').style.display = s === 'caged' ? 'flex' : 'none';
+    document.getElementById('ctrlAnchor').style.display =
+      s === 'foundation' || s === 'triads' || s === 'voiceleading' ? 'flex' : 'none';
+
+    document.getElementById('legendScale').style.display = s === 'caged' ? 'inline' : 'none';
+    document.getElementById('legendVoiceLeading').style.display = s === 'voiceleading' ? 'inline' : 'none';
+    document.getElementById('voiceLeadingPanel').classList.toggle('visible', s === 'voiceleading');
+    document.getElementById('licksStudio').classList.toggle('visible', s === 'licks');
+    document.getElementById('lessonStudio').style.display = s === 'licks' ? 'none' : 'flex';
+
+    document.getElementById('anchorReadout').textContent = `Fret ${state.voiceAnchorFret}`;
+    document.getElementById('allShapesBtn').style.display =
+      s === 'triads' && state.selectedTriadIdx !== null ? 'inline-flex' : 'none';
+
+    document.getElementById('studioSplitDeck').classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+    document.getElementById('toggleSidebarBtn').classList.toggle('active-toggle', !state.sidebarCollapsed);
+  }
+
+  /**
+   * Renders the Live 6-String Voicing & Finger Strip right below the Fretboard Canvas
+   * so the user always sees the exact fret, note, interval, and finger on every string.
+   */
+  function renderLiveVoicingStrip() {
+    const stripEl = document.getElementById('liveVoicingStrip');
+    if (!stripEl) return;
+
+    const model = getStageFretboardModel(state);
+    const chName = `${NOTES[model.activeChord.r]}${QUALITIES[model.activeChord.q].label}`;
+    const fingered = assignFingersToVoicing(model.playableVoicing);
+    const byString = new Map(fingered.map(n => [n.s, n]));
+
+    let html = `<span class="voicing-strip-label">Active Grip (${chName}):</span>`;
+    // Show strings from 6th (E2, s=5) to 1st (E4, s=0)
+    for (let s = 5; s >= 0; s--) {
+      const item = byString.get(s);
+      if (item) {
+        const noteName = NOTES[item.midi % 12];
+        const shortFinger = item.finger.split(' ')[0];
+        html += `<span class="string-chip" title="${STRING_NAMES[s]} Fret ${item.f}: ${noteName} (${item.role}) • Finger: ${item.finger}">
+          <strong>${STRING_NAMES[s]}</strong>: Fr ${item.f} (${noteName}/${item.role} • F:${shortFinger})
+        </span>`;
+      } else {
+        html += `<span class="string-chip muted-string">${STRING_NAMES[s]}: X</span>`;
+      }
+    }
+    stripEl.innerHTML = html;
+  }
+
+  /**
+   * Renders the Scalable Left Library Navigator (supports Stage view, All-26 view, and instant search).
+   */
+  function renderLibrarySidebar() {
+    const listEl = document.getElementById('libraryNavList');
+    if (!listEl) return;
+
+    document.getElementById('navScopeStageBtn').classList.toggle('active', !state.navScopeAll);
+    document.getElementById('navScopeAllBtn').classList.toggle('active', state.navScopeAll);
+
+    const q = (state.librarySearch || '').trim().toLowerCase();
+    listEl.innerHTML = '';
+
+    const stageMeta = [
+      { id: 'foundation', label: '01 • Fretboard & Intervals' },
+      { id: 'triads', label: '02 • Triads & 7th Voicings' },
+      { id: 'caged', label: '03 • CAGED & Scales' },
+      { id: 'voiceleading', label: '04 • Voice Leading Studio' }
+    ];
+
+    // 1. Curriculum Stages (01–04)
+    stageMeta.forEach(sm => {
+      if (!state.navScopeAll && !q && state.stage !== sm.id) return;
+      const lessons = LESSONS_BY_STAGE[sm.id] || [];
+      const matching = lessons
+        .map((l, idx) => ({ l, idx }))
+        .filter(({ l }) => !q || `${l.title} ${l.subtitle} ${l.concept}`.toLowerCase().includes(q));
+
+      if (!matching.length) return;
+
+      const group = document.createElement('div');
+      group.className = 'nav-group';
+      group.innerHTML = `<div class="nav-group-header"><span>${sm.label}</span><span>${matching.length}</span></div>`;
+
+      matching.forEach(({ l, idx }) => {
+        const isCurrent = state.stage === sm.id && (state.lessonIndexByStage[sm.id] || 0) === idx;
+        const btn = document.createElement('button');
+        btn.className = 'nav-item-btn' + (isCurrent ? ' active' : '');
+        btn.innerHTML = `
+          <span>${l.title}</span>
+          <span class="nav-item-sub">${l.subtitle}</span>
+        `;
+        btn.addEventListener('click', () => {
+          stopLickPlayback();
+          state.stage = sm.id;
+          state.lessonIndexByStage[sm.id] = idx;
+          if (l.presets && l.presets[0]) {
+            applyLessonPreset(l.presets[0].apply, `${l.id}:0`);
+          } else {
+            saveState();
+            renderAll();
+          }
+        });
+        group.appendChild(btn);
+      });
+
+      listEl.appendChild(group);
+    });
+
+    // 2. Stage 05 Licks & Style Book Categories
+    if (state.navScopeAll || q || state.stage === 'licks') {
+      STYLE_CATEGORIES.forEach(cat => {
+        const licks = LICKS_BY_STYLE[cat.id] || [];
+        const matching = licks
+          .map((lk, idx) => ({ lk, idx }))
+          .filter(({ lk }) => !q || `${cat.label} ${lk.title} ${lk.subtitle} ${lk.secret}`.toLowerCase().includes(q));
+
+        if (!matching.length) return;
+
+        const group = document.createElement('div');
+        group.className = 'nav-group';
+        group.innerHTML = `<div class="nav-group-header"><span>${cat.label}</span><span>${matching.length}</span></div>`;
+
+        matching.forEach(({ lk, idx }) => {
+          const isCurrent =
+            state.stage === 'licks' &&
+            state.styleCategory === cat.id &&
+            (state.lickIndexByStyle[cat.id] || 0) === idx;
+          const btn = document.createElement('button');
+          btn.className = 'nav-item-btn' + (isCurrent ? ' active' : '');
+          btn.innerHTML = `
+            <span>${lk.title}</span>
+            <span class="nav-item-sub">${lk.subtitle.split('•').slice(0, 2).join('•')}</span>
+          `;
+          btn.addEventListener('click', () => {
+            stopLickPlayback();
+            state.stage = 'licks';
+            state.styleCategory = cat.id;
+            state.lickIndexByStyle[cat.id] = idx;
+            applyActiveLickSetup();
+            saveState();
+            renderAll();
+            playActiveLick(1.0, 0);
+          });
+          group.appendChild(btn);
+        });
+
+        listEl.appendChild(group);
+      });
+    }
+  }
+
+  function applyLessonPreset(apply, presetKey) {
+    state.activePresetKey = presetKey;
+    state.isPaused = false;
+    state.pausedLitNotes = [];
+    if (apply.root !== undefined) state.root = apply.root;
+    if (apply.quality !== undefined) state.quality = apply.quality;
+    if (apply.stringSet !== undefined) state.stringSet = apply.stringSet;
+    if (apply.voiceAnchorFret !== undefined) state.voiceAnchorFret = apply.voiceAnchorFret;
+    if (apply.activeIntervalMask !== undefined) {
+      state.activeIntervalMask = { ...apply.activeIntervalMask };
+    }
+    if (apply.inversionFilter !== undefined) state.inversionFilter = apply.inversionFilter;
+    if (apply.selectedTriadIdx !== undefined) state.selectedTriadIdx = apply.selectedTriadIdx;
+    if (apply.cagedShape !== undefined) state.cagedShape = apply.cagedShape;
+    if (apply.scaleOverlay !== undefined) state.scaleOverlay = apply.scaleOverlay;
+    if (apply.presetIdx !== undefined && PRESETS[apply.presetIdx]) {
+      presetSelect.value = String(apply.presetIdx);
+      state.progression = JSON.parse(JSON.stringify(PRESETS[apply.presetIdx].chords));
+      state.activeChordIdx = 0;
+    }
+    if (apply.loopPairOnly !== undefined) state.loopPairOnly = apply.loopPairOnly;
+    if (apply.groovePattern !== undefined) state.groovePattern = apply.groovePattern;
+
+    saveState();
+    renderAll();
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
+  }
+
+  function renderLessonPanel() {
+    if (state.stage === 'licks') return;
+    const lessons = LESSONS_BY_STAGE[state.stage] || [];
+    const activeIdx = state.lessonIndexByStage[state.stage] || 0;
+    const lesson = lessons[activeIdx] || lessons[0];
+    if (!lesson) return;
+
+    document.getElementById('lessonTitle').textContent = lesson.title;
+    document.getElementById('lessonSubtitle').textContent = lesson.subtitle;
+    document.getElementById('lessonConcept').innerHTML = lesson.concept;
+
+    const diagramCard = document.getElementById('lessonDiagramCard');
+    const diagramAscii = document.getElementById('lessonDiagramAscii');
+    if (lesson.diagram) {
+      diagramCard.style.display = 'flex';
+      diagramAscii.textContent = lesson.diagram;
+    } else {
+      diagramCard.style.display = 'none';
+    }
+
+    const watchList = document.getElementById('lessonWatchList');
+    watchList.innerHTML = lesson.watchFor.map(item => `<li>${item}</li>`).join('');
+
+    document.getElementById('exerciseTitle').textContent = lesson.exercise.title;
+    document.getElementById('exerciseSteps').textContent = lesson.exercise.steps;
+    document.getElementById('exerciseCanDo').textContent = lesson.exercise.canDo;
+
+    const presetsContainer = document.getElementById('lessonPresetsContainer');
+    presetsContainer.innerHTML = '';
+    (lesson.presets || []).forEach((p, pIdx) => {
+      const presetKey = `${lesson.id}:${pIdx}`;
+      const btn = document.createElement('button');
+      btn.className =
+        'lesson-preset-btn' + (state.activePresetKey === presetKey ? ' active-preset' : '');
+      btn.textContent = p.label;
+      btn.addEventListener('click', () => {
+        applyLessonPreset(p.apply, presetKey);
+      });
+      presetsContainer.appendChild(btn);
+    });
+  }
+
+  function renderLicksStudio() {
+    if (state.stage !== 'licks') return;
+
+    const licks = LICKS_BY_STYLE[state.styleCategory] || [];
+    const activeLickIdx = state.lickIndexByStyle[state.styleCategory] || 0;
+    const lick = licks[activeLickIdx] || licks[0];
+    if (!lick) return;
+
+    document.getElementById('lickTitle').textContent = lick.title;
+    document.getElementById('lickSubtitle').textContent = lick.subtitle;
+    document.getElementById('lickTabAscii').textContent = lick.tab;
+    document.getElementById('lickSecret').innerHTML = lick.secret;
+    document.getElementById('lickWatchList').innerHTML = lick.watchFor
+      .map(w => `<li>${w}</li>`)
+      .join('');
+    document.getElementById('lickPracticeTitle').textContent = lick.practice.title;
+    document.getElementById('lickPracticeSteps').textContent = lick.practice.steps;
+    document.getElementById('lickVariation').textContent = lick.practice.variation;
+
+    const colorForRole = r =>
+      r === '1'
+        ? '#d65a47'
+        : r.includes('3')
+        ? '#e5a93b'
+        : r.includes('5')
+        ? '#5c9c73'
+        : r.includes('7') || r === '6'
+        ? '#9d74b0'
+        : '#d48c3b';
+
+    const stepsStrip = document.getElementById('lickStepsStrip');
+    stepsStrip.innerHTML = '';
+    lick.notes.forEach((n, idx) => {
+      const midi = STRING_MIDI[n.s] + n.f;
+      const noteName = NOTES[midi % 12];
+      const card = document.createElement('div');
+      card.className = 'lick-step-card' + (state.activeLickStepIdx === idx ? ' playing' : '');
+      card.innerHTML = `
+        <div class="step-top">
+          <span>#${idx + 1} • ${n.pick || '↓'}</span>
+          <span class="step-role-tag" style="background:${colorForRole(n.role)}">${n.role}</span>
+        </div>
+        <div class="step-main">${STRING_NAMES[n.s]} Fr ${n.f} (${noteName})</div>
+        <div class="step-tech" title="${n.tech}">${n.tech}</div>
+      `;
+      card.addEventListener('click', () => {
+        // Clicking a step card auditions that note AND locks it on the fretboard so the user can inspect it
+        state.activeLickStepIdx = idx;
+        const sameBeatNotes = lick.notes.filter(sn => Math.abs(sn.beat - n.beat) < 0.03);
+        state.pausedLitNotes = sameBeatNotes.map(sn => ({
+          s: sn.s,
+          f: sn.f,
+          midi: STRING_MIDI[sn.s] + sn.f
+        }));
+        sameBeatNotes.forEach(sn => {
+          playCleanGuitarNote(STRING_MIDI[sn.s] + sn.f, 0, 1.9, 0.23, { s: sn.s, f: sn.f });
+        });
+        document.querySelectorAll('.lick-step-card').forEach((cEl, cIdx) => {
+          const cn = lick.notes[cIdx];
+          cEl.classList.toggle('playing', cn && Math.abs(cn.beat - n.beat) < 0.03);
+        });
+        renderFretboard();
+      });
+      stepsStrip.appendChild(card);
+    });
+  }
+
+  function renderFretboard() {
+    const canvas = document.getElementById('fretboard');
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const padL = 58, padR = 24, padT = 34, padB = 30;
+    const neckW = canvas.width - padL - padR;
+    const neckH = canvas.height - padT - padB;
+    const fretW = neckW / 15;
+    const stringH = neckH / 5;
+
+    const neckGrad = ctx.createLinearGradient(padL, padT, padL, padT + neckH);
+    neckGrad.addColorStop(0, '#261b15');
+    neckGrad.addColorStop(0.5, '#1f1510');
+    neckGrad.addColorStop(1, '#261b15');
+    ctx.fillStyle = neckGrad;
+    ctx.fillRect(padL, padT, neckW, neckH);
+
+    const model = getStageFretboardModel(state);
+
+    // Highlight active Play Zone / CAGED window
+    if (model.highlightWindow) {
+      const [wMin, wMax] = model.highlightWindow;
+      const x1 = padL + Math.max(0, wMin - 0.5) * fretW;
+      const x2 = padL + (wMax + 0.5) * fretW;
+      ctx.fillStyle = 'rgba(212, 140, 59, 0.10)';
+      ctx.fillRect(x1, padT, x2 - x1, neckH);
+      ctx.strokeStyle = 'rgba(212, 140, 59, 0.34)';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(x1, padT, x2 - x1, neckH);
+    }
+
+    // Frets & mother-of-pearl inlay markers
+    const markers = [3, 5, 7, 9, 12, 15];
+    for (let f = 0; f <= 15; f++) {
+      const x = padL + f * fretW;
+      ctx.strokeStyle = f === 0 ? '#e6dec8' : '#6e6259';
+      ctx.lineWidth = f === 0 ? 6 : 2;
+      ctx.beginPath();
+      ctx.moveTo(x, padT);
+      ctx.lineTo(x, padT + neckH);
+      ctx.stroke();
+
+      ctx.fillStyle = '#a69b8d';
+      ctx.font = '600 11.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(String(f), f === 0 ? padL - 16 : x - fretW / 2, padT + neckH + 20);
+
+      if (markers.includes(f)) {
+        ctx.fillStyle = 'rgba(244, 238, 228, 0.18)';
+        if (f === 12) {
+          ctx.beginPath(); ctx.arc(x - fretW / 2, padT + stringH * 1.5, 6, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(x - fretW / 2, padT + stringH * 3.5, 6, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.beginPath(); ctx.arc(x - fretW / 2, padT + neckH / 2, 6, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    const now = performance.now();
+
+    // Strings (with active vibration highlight on sounding or paused strings)
+    for (let s = 0; s < 6; s++) {
+      const y = padT + s * stringH;
+      const ringingOnString = state.litNotes.find(n => n.s === s);
+      const pausedOnString = state.isPaused && state.pausedLitNotes.find(n => n.s === s);
+      if (ringingOnString || pausedOnString) {
+        const age = ringingOnString
+          ? (now - ringingOnString.startedAt) / (ringingOnString.duration * 1000)
+          : 0.15;
+        const alpha = Math.max(0, 1 - age);
+        ctx.strokeStyle = `rgba(229, 169, 59, ${0.5 + alpha * 0.5})`;
+        ctx.lineWidth = 2.4 + s * 0.35;
+      } else {
+        ctx.strokeStyle = '#9c8f82';
+        ctx.lineWidth = 1.1 + s * 0.35;
+      }
+      ctx.beginPath();
+      ctx.moveTo(padL, y);
+      ctx.lineTo(padL + neckW, y);
+      ctx.stroke();
+
+      ctx.fillStyle = '#d6cbbe';
+      ctx.font = '600 11.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(STRING_NAMES[s], padL - 25, y + 4);
+    }
+
+    const fretX = f => (f === 0 ? padL - 13 : padL + (f - 0.5) * fretW);
+    const stringY = s => padT + s * stringH;
+
+    // 1. Scale overlay tones (Stage 3 CAGED)
+    model.scaleNotes.forEach(sn => {
+      const x = fretX(sn.f), y = stringY(sn.s);
+      ctx.fillStyle = 'rgba(244, 238, 228, 0.16)';
+      ctx.strokeStyle = 'rgba(244, 238, 228, 0.42)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(x, y, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#e8dfd1';
+      ctx.font = '500 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      const noteName = NOTES[sn.midi % 12];
+      ctx.fillText(state.showIntervals ? sn.role : noteName, x, y + 3.5);
+    });
+
+    // 2. Voicing shape connecting hulls & labels (Stages 2 & 4)
+    model.voicings.forEach(v => {
+      ctx.strokeStyle = 'rgba(244, 238, 228, 0.32)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      v.notes.forEach((n, i) => {
+        const nx = fretX(n.f), ny = stringY(n.s);
+        if (i === 0) ctx.moveTo(nx, ny); else ctx.lineTo(nx, ny);
+      });
+      ctx.stroke();
+
+      const topNote = v.notes[v.notes.length - 1];
+      ctx.fillStyle = '#e5a93b';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(v.shortLabel || v.label, fretX(topNote.f), padT - 11);
+    });
+
+    // 3. Stage 4 Voice-Leading Next Chord Targets & Motion Arrows
+    if (state.stage === 'voiceleading' && model.nextVoicing) {
+      model.nextVoicing.notes.forEach(n => {
+        const x = fretX(n.f), y = stringY(n.s);
+        ctx.strokeStyle = 'rgba(229, 169, 59, 0.8)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      });
+
+      model.transitions.forEach(tr => {
+        const y = stringY(tr.s);
+        if (tr.isCommonTone) {
+          const x = fretX(tr.fromFret);
+          ctx.strokeStyle = '#5c9c73';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(x, y, 16.5, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const x1 = fretX(tr.fromFret);
+          const x2 = fretX(tr.toFret);
+          const dir = x2 > x1 ? 1 : -1;
+          const startX = x1 + dir * 14;
+          const endX = x2 - dir * 14;
+
+          ctx.strokeStyle = '#e5a93b';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(startX, y);
+          ctx.lineTo(endX, y);
+          ctx.stroke();
+
+          ctx.fillStyle = '#e5a93b';
+          ctx.beginPath();
+          ctx.moveTo(endX, y);
+          ctx.lineTo(endX - dir * 6.5, y - 4);
+          ctx.lineTo(endX - dir * 6.5, y + 4);
+          ctx.closePath();
+          ctx.fill();
+        }
+      });
+    }
+
+    // 4. Active Chord Tones
+    const colorForRole = r =>
+      r === '1'
+        ? '#d65a47'
+        : r.includes('3')
+        ? '#e5a93b'
+        : r.includes('5')
+        ? '#5c9c73'
+        : r.includes('7') || r === '6'
+        ? '#9d74b0'
+        : '#d48c3b';
+
+    const playableSet = new Set(
+      (model.playableVoicing || []).map(p => `${p.s}:${p.f}`)
+    );
+
+    ctx.save();
+    if (state.stage === 'licks') {
+      ctx.globalAlpha = 0.25;
+    }
+    model.notes.forEach(n => {
+      const x = fretX(n.f), y = stringY(n.s);
+      const isPlayableVoice = playableSet.has(`${n.s}:${n.f}`);
+
+      ctx.fillStyle = colorForRole(n.role);
+      ctx.beginPath();
+      ctx.arc(x, y, 12.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (isPlayableVoice && (state.stage === 'foundation' || state.stage === 'caged')) {
+        ctx.strokeStyle = 'rgba(244, 238, 228, 0.88)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = '#14110f';
+      ctx.font = '700 10.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      const noteName = NOTES[n.midi % 12];
+      ctx.fillText(state.showIntervals ? n.role : noteName, x, y + 3.5);
+    });
+    ctx.restore();
+
+    // 4b. Stage 5 Only: Draw Active Lick Trajectory & Sequenced Lick Notes
+    if (state.stage === 'licks') {
+      const lick = getActiveLick();
+      if (lick && lick.notes.length) {
+        ctx.strokeStyle = 'rgba(229, 169, 59, 0.55)';
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        lick.notes.forEach((ln, idx) => {
+          const lx = fretX(ln.f), ly = stringY(ln.s);
+          if (idx === 0) ctx.moveTo(lx, ly);
+          else ctx.lineTo(lx, ly);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const byCoord = new Map();
+        lick.notes.forEach((ln, idx) => {
+          const key = `${ln.s}:${ln.f}`;
+          if (!byCoord.has(key)) {
+            byCoord.set(key, { ...ln, steps: [idx + 1] });
+          } else {
+            byCoord.get(key).steps.push(idx + 1);
+          }
+        });
+
+        byCoord.forEach(item => {
+          const x = fretX(item.f), y = stringY(item.s);
+          const midi = STRING_MIDI[item.s] + item.f;
+          const noteName = NOTES[midi % 12];
+
+          ctx.fillStyle = colorForRole(item.role);
+          ctx.beginPath();
+          ctx.arc(x, y, 13, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#f4eee4';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+          ctx.stroke();
+
+          ctx.fillStyle = '#14110f';
+          ctx.font = '700 10.5px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(state.showIntervals ? item.role : noteName, x, y + 3.5);
+
+          const stepLabel = '#' + item.steps.join(',');
+          ctx.fillStyle = '#ffd599';
+          ctx.font = '700 9px "JetBrains Mono", monospace';
+          ctx.fillText(stepLabel, x, y - 16);
+        });
+      }
+    }
+
+    // 5. Paused / Frozen Notes (Stay Lit Indefinitely While Paused!)
+    if (state.isPaused && state.pausedLitNotes.length > 0) {
+      state.pausedLitNotes.forEach(pn => {
+        const x = fretX(pn.f), y = stringY(pn.s);
+        ctx.strokeStyle = 'rgba(255, 213, 153, 0.95)';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff3d1';
+        ctx.beginPath();
+        ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#14110f';
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(NOTES[pn.midi % 12], x, y + 3.5);
+      });
+    }
+
+    // 6. Real-Time Lit Notes (expanding warm glow when any note is played)
+    state.litNotes.forEach(lit => {
+      const age = Math.max(0, (now - lit.startedAt) / (lit.duration * 1000));
+      if (age >= 1) return;
+      const alpha = Math.pow(1 - age, 1.5);
+      const x = fretX(lit.f), y = stringY(lit.s);
+
+      const radius = 14 + age * 13;
+      ctx.strokeStyle = `rgba(248, 214, 120, ${alpha * 0.92})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(255, 243, 209, ${alpha * 0.94})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#14110f';
+      ctx.font = '700 11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(NOTES[lit.midi % 12], x, y + 3.5);
+    });
+  }
+
+  function renderVoiceLeadingPanel() {
+    if (state.stage !== 'voiceleading') return;
+    const model = getStageFretboardModel(state);
+    const strip = document.getElementById('progressionStrip');
+    strip.innerHTML = '';
+
+    state.progression.forEach((ch, idx) => {
+      const v = model.voiceChain[idx];
+      const rolesText = v ? v.notes.map(n => n.role).join('-') : '';
+      const fretsText = v
+        ? `${v.shortLabel} (${rolesText}) • Frets ${v.notes.map(n => n.f).join('-')}`
+        : 'Voicing';
+      const isMutedByPair = state.loopPairOnly && idx > 1;
+
+      const card = document.createElement('div');
+      card.className = 'chord-card' + (idx === state.activeChordIdx ? ' active' : '');
+      if (isMutedByPair) card.style.opacity = '0.42';
+
+      card.innerHTML = `
+        <div class="chord-card-header">
+          <span class="chord-symbol">${NOTES[ch.r]}${QUALITIES[ch.q].label}</span>
+          <span class="chord-roman">Chord ${idx + 1}</span>
+        </div>
+        <div class="chord-voicing-meta">${fretsText}</div>
+        <div class="chord-selects">
+          <select data-slot="${idx}" data-field="r">
+            ${NOTES.map((n, ni) => `<option value="${ni}" ${ni === ch.r ? 'selected' : ''}>${n}</option>`).join('')}
+          </select>
+          <select data-slot="${idx}" data-field="q">
+            ${Object.keys(QUALITIES).map(qk => `<option value="${qk}" ${qk === ch.q ? 'selected' : ''}>${QUALITIES[qk].label}</option>`).join('')}
+          </select>
+        </div>
+      `;
+
+      card.addEventListener('click', e => {
+        if (e.target.tagName === 'SELECT') return;
+        state.activeChordIdx = idx;
+        const nextModel = getStageFretboardModel(state);
+        if (state.isPaused) {
+          state.pausedLitNotes = (nextModel.playableVoicing || []).map(n => ({
+            s: n.s,
+            f: n.f,
+            midi: STRING_MIDI[n.s] + n.f
+          }));
+        }
+        strumNotes(nextModel.playableVoicing);
+        renderAll();
+      });
+
+      card.querySelectorAll('select').forEach(sel => {
+        sel.addEventListener('change', () => {
+          const slotIdx = parseInt(sel.dataset.slot, 10);
+          const field = sel.dataset.field;
+          state.progression[slotIdx][field] = field === 'r' ? parseInt(sel.value, 10) : sel.value;
+          saveState();
+          renderAll();
+        });
+      });
+
+      strip.appendChild(card);
+    });
+
+    const nextIdx = state.loopPairOnly
+      ? (state.activeChordIdx + 1) % 2
+      : (state.activeChordIdx + 1) % state.progression.length;
+    const currChord = state.progression[state.activeChordIdx];
+    const nextChord = state.progression[nextIdx];
+
+    const breakdown = buildVoiceLeadingBreakdown(currChord, nextChord, model.transitions);
+    document.getElementById('motionTitle').textContent = breakdown.headline;
+    document.getElementById('coachAnchorsText').innerHTML = breakdown.anchorsHtml;
+    document.getElementById('coachGuideText').innerHTML = breakdown.guideToneHtml;
+    document.getElementById('coachTargetText').innerHTML = breakdown.targetTipHtml;
+
+    const voicesEl = document.getElementById('motionVoices');
+    voicesEl.innerHTML = model.transitions
+      .map(tr => {
+        if (tr.isCommonTone) {
+          return `<div class="voice-pill common">
+            <strong>${tr.stringName}</strong>
+            <span>${tr.fromNoteName} (${tr.fromRole}→${tr.toRole}, fr ${tr.fromFret})</span>
+            <span class="delta-badge">Hold</span>
+          </div>`;
+        }
+        const sign = tr.deltaFrets > 0 ? `+${tr.deltaFrets}` : `${tr.deltaFrets}`;
+        return `<div class="voice-pill">
+          <strong>${tr.stringName}</strong>
+          <span>${tr.fromNoteName} (${tr.fromRole}) → ${tr.toNoteName} (${tr.toRole})</span>
+          <span class="delta-badge">fr ${tr.fromFret}→${tr.toFret} (${sign})</span>
+        </div>`;
+      })
+      .join('');
+  }
+
+  function renderBeatDots() {
+    const bar = document.getElementById('beatIndicatorBar');
+    bar.innerHTML = '';
+    for (let b = 0; b < state.beatsPerChord; b++) {
+      const dot = document.createElement('div');
+      dot.className =
+        'beat-dot' +
+        (b === 0 ? ' downbeat' : '') +
+        ((state.isPlaying || state.isPaused) && b === state.currentBeat ? ' active' : '');
+      bar.appendChild(dot);
+    }
+  }
+
+  function stepBeat() {
+    if (state.isPaused) return;
+    const model = getStageFretboardModel(state);
+    playGrooveStep({
+      beatIdx: state.currentBeat,
+      beatsPerChord: state.beatsPerChord,
+      groovePattern: state.groovePattern,
+      chord: model.activeChord,
+      playableVoicing: model.playableVoicing,
+      bpm: state.bpm,
+      drumsEnabled: state.drumsEnabled
+    });
+
+    renderBeatDots();
+    renderLiveVoicingStrip();
+    renderFretboard();
+
+    state.currentBeat++;
+    if (state.currentBeat >= state.beatsPerChord) {
+      state.currentBeat = 0;
+      if (state.stage === 'voiceleading') {
+        const mod = state.loopPairOnly ? 2 : state.progression.length;
+        state.activeChordIdx = (state.activeChordIdx + 1) % mod;
+        renderVoiceLeadingPanel();
+      }
+    }
+  }
+
+  function renderAll() {
+    syncStageVisibility();
+    renderBeatDots();
+    renderLiveVoicingStrip();
+    renderFretboard();
+    renderLibrarySidebar();
+    renderVoiceLeadingPanel();
+    renderLessonPanel();
+    renderLicksStudio();
+  }
+
+  // Event Listeners
+  document.querySelectorAll('.stage-tab').forEach(btn => {
+    btn.addEventListener('click', () => {
+      stopLickPlayback();
+      state.stage = btn.dataset.stage;
+      state.selectedTriadIdx = null;
+      state.activePresetKey = null;
+      if (state.stage === 'licks') {
+        applyActiveLickSetup();
+      }
+      saveState();
+      renderAll();
+    });
+  });
+
+  document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+    state.sidebarCollapsed = !state.sidebarCollapsed;
+    saveState();
+    syncStageVisibility();
+  });
+
+  document.getElementById('navScopeStageBtn').addEventListener('click', () => {
+    state.navScopeAll = false;
+    saveState();
+    renderLibrarySidebar();
+  });
+
+  document.getElementById('navScopeAllBtn').addEventListener('click', () => {
+    state.navScopeAll = true;
+    saveState();
+    renderLibrarySidebar();
+  });
+
+  document.getElementById('librarySearchInput').addEventListener('input', e => {
+    state.librarySearch = e.target.value;
+    renderLibrarySidebar();
+  });
+
+  document.getElementById('styleCategorySelect').addEventListener('change', e => {
+    stopLickPlayback();
+    state.styleCategory = e.target.value;
+    applyActiveLickSetup();
+    saveState();
+    renderAll();
+    playActiveLick(1.0, 0);
+  });
+
+  function toggleLickLoop() {
+    if (state.isLoopingLick) {
+      stopLickPlayback();
+    } else {
+      state.isLoopingLick = true;
+      document.getElementById('loopLickBtn').classList.add('active-toggle');
+      document.getElementById('loopLickToolbarBtn').classList.add('active-toggle');
+      playActiveLick(1.0, 0);
+    }
+  }
+
+  document.getElementById('playLickBtn').addEventListener('click', () => playActiveLick(1.0, 0));
+  document.getElementById('playLickToolbarBtn').addEventListener('click', () => playActiveLick(1.0, 0));
+  document.getElementById('slowLickBtn').addEventListener('click', () => playActiveLick(0.55, 0));
+  document.getElementById('slowLickToolbarBtn').addEventListener('click', () => playActiveLick(0.55, 0));
+  document.getElementById('pauseLickBtn').addEventListener('click', togglePause);
+  document.getElementById('stopLickBtn').addEventListener('click', () => stopLickPlayback(true));
+  document.getElementById('loopLickBtn').addEventListener('click', toggleLickLoop);
+  document.getElementById('loopLickToolbarBtn').addEventListener('click', toggleLickLoop);
+
+  document.getElementById('pauseBtn').addEventListener('click', togglePause);
+
+  // Spacebar shortcut for Pause / Resume (unless typing in the search input)
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' && document.activeElement && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+      e.preventDefault();
+      togglePause();
+    }
+  });
+
+  rootSelect.addEventListener('change', e => {
+    state.root = parseInt(e.target.value, 10);
+    state.selectedTriadIdx = null;
+    state.activePresetKey = null;
+    saveState();
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('qualitySelect').addEventListener('change', e => {
+    state.quality = e.target.value;
+    state.selectedTriadIdx = null;
+    state.activePresetKey = null;
+    saveState();
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
+    renderAll();
+  });
+
+  document.querySelectorAll('.intv-pill').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const deg = btn.dataset.deg;
+      state.activeIntervalMask[deg] = !state.activeIntervalMask[deg];
+      state.activePresetKey = null;
+      syncIntervalPills();
+      saveState();
+      renderAll();
+    });
+  });
+
+  document.getElementById('stringSetSelect').addEventListener('change', e => {
+    state.stringSet = e.target.value;
+    state.selectedTriadIdx = null;
+    state.activePresetKey = null;
+    saveState();
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('inversionSelect').addEventListener('change', e => {
+    state.inversionFilter = e.target.value;
+    state.selectedTriadIdx = null;
+    state.activePresetKey = null;
+    renderAll();
+  });
+
+  document.getElementById('prevShapeBtn').addEventListener('click', () => {
+    const model = getStageFretboardModel({ ...state, selectedTriadIdx: null });
+    const count = (model.allTriadVoicings || []).length;
+    if (!count) return;
+    state.selectedTriadIdx =
+      state.selectedTriadIdx === null ? 0 : (state.selectedTriadIdx - 1 + count) % count;
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('nextShapeBtn').addEventListener('click', () => {
+    const model = getStageFretboardModel({ ...state, selectedTriadIdx: null });
+    const count = (model.allTriadVoicings || []).length;
+    if (!count) return;
+    state.selectedTriadIdx =
+      state.selectedTriadIdx === null ? 0 : (state.selectedTriadIdx + 1) % count;
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('allShapesBtn').addEventListener('click', () => {
+    state.selectedTriadIdx = null;
+    renderAll();
+  });
+
+  document.getElementById('cagedSelect').addEventListener('change', e => {
+    state.cagedShape = e.target.value;
+    state.activePresetKey = null;
+    saveState();
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('scaleOverlaySelect').addEventListener('change', e => {
+    state.scaleOverlay = e.target.value;
+    state.activePresetKey = null;
+    saveState();
+    renderAll();
+  });
+
+  document.getElementById('anchorDownBtn').addEventListener('click', () => {
+    state.voiceAnchorFret = Math.max(1, state.voiceAnchorFret - 2);
+    saveState();
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('anchorUpBtn').addEventListener('click', () => {
+    state.voiceAnchorFret = Math.min(13, state.voiceAnchorFret + 2);
+    saveState();
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('loopPairBtn').addEventListener('click', () => {
+    state.loopPairOnly = !state.loopPairOnly;
+    if (state.loopPairOnly && state.activeChordIdx > 1) state.activeChordIdx = 0;
+    document.getElementById('loopPairBtn').textContent = state.loopPairOnly ? 'Loop: Pair 1↔2' : 'Loop: All 4';
+    renderAll();
+  });
+
+  presetSelect.addEventListener('change', e => {
+    const idx = parseInt(e.target.value, 10);
+    state.progression = JSON.parse(JSON.stringify(PRESETS[idx].chords));
+    state.activeChordIdx = 0;
+    state.activePresetKey = null;
+    saveState();
+    const nextModel = getStageFretboardModel(state);
+    strumNotes(nextModel.playableVoicing);
+    renderAll();
+  });
+
+  document.getElementById('modeIntervalsBtn').addEventListener('click', () => {
+    state.showIntervals = true;
+    syncDotTextButtons();
+    saveState();
+    renderFretboard();
+  });
+
+  document.getElementById('modeNotesBtn').addEventListener('click', () => {
+    state.showIntervals = false;
+    syncDotTextButtons();
+    saveState();
+    renderFretboard();
+  });
+
+  document.getElementById('strumBtn').addEventListener('click', () => {
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
+  });
+
+  document.getElementById('arpBtn').addEventListener('click', () => {
+    const model = getStageFretboardModel(state);
+    const notesToArpeggiate =
+      state.stage === 'caged' && state.cagedShape !== 'all' && model.notes.length
+        ? model.notes
+        : model.playableVoicing;
+    arpeggiateNotes(notesToArpeggiate);
+  });
+
+  document.getElementById('playBtn').addEventListener('click', () => {
+    state.isPlaying = !state.isPlaying;
+    state.isPaused = false;
+    state.pausedLitNotes = [];
+    const btn = document.getElementById('playBtn');
+    if (state.isPlaying) {
+      btn.textContent = '⏹ Stop';
+      state.currentBeat = 0;
+      stepBeat();
+      state.timerId = setInterval(stepBeat, (60 / state.bpm) * 1000);
+    } else {
+      btn.textContent = '▶ Play Groove';
+      clearInterval(state.timerId);
+      state.timerId = null;
+      clearScheduledAudioTimers();
+      renderBeatDots();
+    }
+    syncPauseButtons();
+    renderFretboard();
+  });
+
+  document.getElementById('grooveSelect').addEventListener('change', e => {
+    state.groovePattern = e.target.value;
+    saveState();
+  });
+
+  document.getElementById('drumsBtn').addEventListener('click', () => {
+    state.drumsEnabled = !state.drumsEnabled;
+    document.getElementById('drumsBtn').classList.toggle('active-toggle', state.drumsEnabled);
+    saveState();
+  });
+
+  document.getElementById('bpmSlider').addEventListener('input', e => {
+    state.bpm = parseInt(e.target.value, 10);
+    document.getElementById('bpmVal').textContent = `${state.bpm} BPM`;
+    saveState();
+    if (state.isPlaying && !state.isPaused) {
+      clearInterval(state.timerId);
+      state.timerId = setInterval(stepBeat, (60 / state.bpm) * 1000);
+    }
+  });
+
+  document.getElementById('micBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('micBtn');
+    try {
+      const active = await guitarInput.toggleMic();
+      btn.classList.toggle('mic-live', active);
+      btn.textContent = active ? '🎙️ Live' : '🎙️';
+    } catch (_) {
+      document.getElementById('liveNoteReadout').textContent = 'Mic permission denied';
+    }
+  });
+
+  document.getElementById('fretboard').addEventListener('click', e => {
+    const canvas = e.target;
+    const rect = canvas.getBoundingClientRect();
+    const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+    const my = (e.clientY - rect.top) * (canvas.height / rect.height);
+
+    const padL = 58, padR = 24, padT = 34, padB = 30;
+    const fretW = (canvas.width - padL - padR) / 15;
+    const stringH = (canvas.height - padT - padB) / 5;
+
+    const s = Math.round((my - padT) / stringH);
+    const f = mx < padL ? 0 : Math.ceil((mx - padL) / fretW);
+    if (s >= 0 && s <= 5 && f >= 0 && f <= 15) {
+      if (f >= 1 && f <= 13) {
+        state.voiceAnchorFret = f;
+        document.getElementById('anchorReadout').textContent = `Fret ${state.voiceAnchorFret}`;
+      }
+      const midi = STRING_MIDI[s] + f;
+      playCleanGuitarNote(midi, 0, 2.2, 0.24, { s, f });
+      renderAll();
+    }
+  });
+
+  renderAll();
+</script>
+</body>
+</html>
