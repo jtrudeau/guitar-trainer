@@ -1240,7 +1240,40 @@
         <button type="button" class="active" data-workspace-view="playbook" aria-pressed="true">Playbook</button>
         <button type="button" data-workspace-view="practice" aria-pressed="false">Practice</button>
         <button type="button" data-workspace-view="notes" aria-pressed="false">Notes &amp; technique</button>
+        <button type="button" id="todayWorkoutButton" class="workout-launch" aria-expanded="false">Start workout · 20 min</button>
       </nav>
+      <section id="todayWorkoutPanel" class="today-workout-panel" aria-labelledby="todayWorkoutTitle" hidden>
+        <header class="workout-panel-header">
+          <div>
+            <span class="workout-kicker">TODAY'S FOCUSED PRACTICE</span>
+            <h2 id="todayWorkoutTitle">A 20-minute workout</h2>
+            <p>Recall it, play it in time, then make the phrase your own.</p>
+          </div>
+          <button type="button" id="workoutReturnButton">Back to the study desk</button>
+        </header>
+        <div id="workoutOverview" class="workout-overview">
+          <div id="workoutPlanCards" class="workout-plan-cards"></div>
+          <div id="workoutReviewNotice" class="workout-review-notice" hidden></div>
+          <div class="workout-overview-footer">
+            <span id="workoutOverviewHint">Your focus adapts to the items you flag for review. The play-based drills use your own check-in, not a microphone score.</span>
+            <button type="button" id="workoutBeginButton" class="primary">Start today's workout</button>
+          </div>
+        </div>
+        <div id="workoutSession" class="workout-session" hidden>
+          <div class="workout-session-bar">
+            <div id="workoutStepProgress" class="workout-step-progress" role="status"></div>
+            <div class="workout-clock-group">
+              <span>Elapsed <strong id="workoutElapsed">00:00</strong></span>
+              <button type="button" id="workoutClockButton">Pause timer</button>
+            </div>
+          </div>
+          <div class="workout-progress-track" role="progressbar" aria-label="Workout progress" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+            <span id="workoutProgressFill"></span>
+          </div>
+          <article class="workout-exercise-card" id="workoutExerciseCard" aria-live="polite"></article>
+        </div>
+        <div id="workoutCompletion" class="workout-completion" hidden></div>
+      </section>
       <!-- Stage 4 Only: Progression & Concrete Voice-Leading Workbench -->
       <section class="voice-leading-panel" id="voiceLeadingPanel">
         <div class="progression-strip" id="progressionStrip"></div>
@@ -1394,8 +1427,15 @@
 
   import { LESSONS_BY_STAGE } from './src/lessons/curriculum.js';
   import { STYLE_CATEGORIES, LICKS_BY_STYLE } from './src/lessons/licksLibrary.js';
+  import {
+    WORKOUT_BLOCKS,
+    createDailyWorkout,
+    getLocalDayKey,
+    nextLocalDayKey
+  } from './src/training/todaysWorkout.js';
 
   const STORAGE_KEY = 'guitar_mastery_studio_v4';
+  const WORKOUT_STORAGE_KEY = 'guitar_mastery_studio_workout_v1';
 
   const state = {
     stage: 'foundation',
@@ -1467,6 +1507,10 @@
     }
   } catch (_) {}
 
+  let workoutMemory = loadWorkoutMemory();
+  let workoutClockInterval = null;
+  let workoutReturnView = 'playbook';
+
   function saveState() {
     try {
       localStorage.setItem(
@@ -1500,6 +1544,576 @@
     const idx = state.lickIndexByStyle[state.styleCategory] || 0;
     return list[idx] || list[0];
   }
+
+  function cloneWorkoutValue(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+
+  function loadWorkoutMemory() {
+    const empty = { version: 1, session: null, reviewQueue: {}, history: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(WORKOUT_STORAGE_KEY) || 'null');
+      if (!saved || saved.version !== 1) return empty;
+      const session = saved.session && typeof saved.session === 'object' ? saved.session : null;
+      // A closed tab pauses a workout; time away from practice is not counted.
+      if (session && session.startedAt) session.startedAt = null;
+      return {
+        version: 1,
+        session,
+        reviewQueue: saved.reviewQueue && typeof saved.reviewQueue === 'object' ? saved.reviewQueue : {},
+        history: Array.isArray(saved.history) ? saved.history.slice(0, 40) : [],
+      };
+    } catch (_) {
+      empty.storageError = 'Saved workout data could not be read. A fresh workout will be created.';
+      return empty;
+    }
+  }
+
+  function saveWorkoutMemory() {
+    try {
+      localStorage.setItem(WORKOUT_STORAGE_KEY, JSON.stringify(workoutMemory));
+      const warning = document.getElementById('workoutStorageNotice');
+      if (warning) warning.hidden = true;
+    } catch (_) {
+      workoutMemory.storageError = 'This browser could not save workout progress. Keep this tab open to finish today’s session.';
+      const warning = document.getElementById('workoutStorageNotice');
+      if (warning) {
+        warning.textContent = workoutMemory.storageError;
+        warning.hidden = false;
+      }
+    }
+  }
+
+  function captureProgressionForWorkout() {
+    return {
+      chords: cloneWorkoutValue(state.progression),
+      loopPairOnly: state.loopPairOnly,
+      stringSet: state.stringSet,
+      voiceAnchorFret: state.voiceAnchorFret,
+      bpm: state.bpm,
+      groovePattern: state.groovePattern,
+    };
+  }
+
+  function captureLickForWorkout() {
+    const lick = getActiveLick();
+    return {
+      styleCategory: state.styleCategory,
+      lickIndex: state.lickIndexByStyle[state.styleCategory] || 0,
+      title: lick?.title || 'Current lick',
+      bpm: state.bpm,
+      groovePattern: state.groovePattern,
+    };
+  }
+
+  function ensureTodayWorkout() {
+    const dayKey = getLocalDayKey();
+    if (!workoutMemory.session || workoutMemory.session.dayKey !== dayKey) {
+      workoutMemory.session = createDailyWorkout(dayKey, workoutMemory.reviewQueue);
+      workoutMemory.session.progressionSnapshot ||= captureProgressionForWorkout();
+      workoutMemory.session.lickSnapshot ||= captureLickForWorkout();
+      saveWorkoutMemory();
+    } else {
+      workoutMemory.session.answers ||= [];
+      workoutMemory.session.ratings ||= {};
+      workoutMemory.session.elapsedSeconds ||= 0;
+      workoutMemory.session.startedAt = workoutMemory.session.startedAt || null;
+      workoutMemory.session.reviewing ||= {};
+      workoutMemory.session.notes ||= '';
+      workoutMemory.session.questions ||= createDailyWorkout(dayKey).questions;
+      workoutMemory.session.progressionSnapshot ||= captureProgressionForWorkout();
+      workoutMemory.session.lickSnapshot ||= captureLickForWorkout();
+    }
+    return workoutMemory.session;
+  }
+
+  function workoutElapsedSeconds(session = workoutMemory.session) {
+    if (!session) return 0;
+    const liveSeconds = session.startedAt ? Math.floor((Date.now() - session.startedAt) / 1000) : 0;
+    return session.elapsedSeconds + Math.max(0, liveSeconds);
+  }
+
+  function formatWorkoutTime(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  }
+
+  function renderWorkoutClock() {
+    const output = document.getElementById('workoutElapsed');
+    if (output) output.textContent = formatWorkoutTime(workoutElapsedSeconds());
+  }
+
+  function checkpointWorkoutClock() {
+    if (!workoutMemory.session?.startedAt) return;
+    try {
+      const snapshot = cloneWorkoutValue(workoutMemory);
+      snapshot.session.elapsedSeconds = workoutElapsedSeconds();
+      snapshot.session.startedAt = null;
+      localStorage.setItem(WORKOUT_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (_) {
+      saveWorkoutMemory();
+    }
+  }
+
+  function pauseWorkoutClock() {
+    const session = workoutMemory.session;
+    if (!session?.startedAt) return;
+    session.elapsedSeconds = workoutElapsedSeconds(session);
+    session.startedAt = null;
+    if (workoutClockInterval) clearInterval(workoutClockInterval);
+    workoutClockInterval = null;
+    saveWorkoutMemory();
+    renderWorkoutClock();
+  }
+
+  function startWorkoutClock() {
+    const session = workoutMemory.session;
+    if (!session || session.status !== 'active' || session.startedAt) return;
+    session.startedAt = Date.now();
+    if (workoutClockInterval) clearInterval(workoutClockInterval);
+    workoutClockInterval = setInterval(() => {
+      renderWorkoutClock();
+      if (workoutElapsedSeconds() % 15 === 0) checkpointWorkoutClock();
+    }, 1000);
+    saveWorkoutMemory();
+    renderWorkoutClock();
+  }
+
+  function setWorkoutView(isOpen, returnView = null) {
+    const workspace = document.querySelector('.detail-workspace');
+    const panel = document.getElementById('todayWorkoutPanel');
+    const button = document.getElementById('todayWorkoutButton');
+    if (isOpen) {
+      if (workspace.dataset.view !== 'workout') workoutReturnView = workspace.dataset.view || 'playbook';
+      ensureTodayWorkout();
+      panel.hidden = false;
+      workspace.dataset.view = 'workout';
+      button.textContent = 'Back to study desk';
+      button.setAttribute('aria-expanded', 'true');
+      button.setAttribute('aria-label', 'Close the workout and return to the study desk');
+      renderWorkoutPanel();
+      return;
+    }
+    pauseWorkoutClock();
+    panel.hidden = true;
+    workspace.dataset.view = returnView || workoutReturnView || 'playbook';
+    button.setAttribute('aria-expanded', 'false');
+    const session = workoutMemory.session;
+    button.textContent = session?.status === 'active' ? 'Resume workout · 20 min' : 'Start workout · 20 min';
+    button.setAttribute('aria-label', session?.status === 'active' ? 'Resume your saved 20-minute workout' : 'Open your focused 20-minute practice workout');
+  }
+
+  function closeWorkoutView(nextView) {
+    const panel = document.getElementById('todayWorkoutPanel');
+    if (panel && !panel.hidden) setWorkoutView(false, nextView);
+    else {
+      const button = document.getElementById('todayWorkoutButton');
+      const session = workoutMemory.session;
+      button.setAttribute('aria-expanded', 'false');
+      button.textContent = session?.status === 'active' ? 'Resume workout · 20 min' : 'Start workout · 20 min';
+      if (nextView) document.querySelector('.detail-workspace').dataset.view = nextView;
+    }
+  }
+
+  function workoutNode(tagName, className, text) {
+    const element = document.createElement(tagName);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  }
+
+  function workoutRatingButton(label, rating) {
+    const button = workoutNode('button', '', label);
+    button.type = 'button';
+    button.dataset.workoutRating = rating;
+    button.className = rating === 'solid' ? 'primary' : '';
+    return button;
+  }
+
+  function renderWorkoutOverview(session) {
+    const overview = document.getElementById('workoutOverview');
+    const sessionView = document.getElementById('workoutSession');
+    const completion = document.getElementById('workoutCompletion');
+    overview.hidden = session.status === 'active' || session.status === 'complete';
+    sessionView.hidden = session.status !== 'active';
+    completion.hidden = session.status !== 'complete';
+
+    const cards = document.getElementById('workoutPlanCards');
+    cards.replaceChildren();
+    for (const block of WORKOUT_BLOCKS) {
+      const card = workoutNode('article', 'workout-plan-card' + (session.reviewing[block.id] ? ' is-review' : ''));
+      card.append(workoutNode('span', 'workout-time', `${String(block.minutes).padStart(2, '0')} MIN`));
+      card.append(workoutNode('h3', '', block.title));
+      card.append(workoutNode('p', '', block.subtitle));
+      if (session.reviewing[block.id]) {
+        card.append(workoutNode('span', 'workout-review-label', 'From your last review'));
+      }
+      cards.append(card);
+    }
+
+    const reviewIds = Object.keys(session.reviewing).filter(id => WORKOUT_BLOCKS.some(block => block.id === id));
+    const reviewNotice = document.getElementById('workoutReviewNotice');
+    reviewNotice.hidden = reviewIds.length === 0;
+    reviewNotice.textContent = reviewIds.length
+      ? `A few minutes are set aside for yesterday’s review: ${reviewIds.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title).join(', ')}.`
+      : '';
+    document.getElementById('workoutBeginButton').textContent =
+      session.status === 'complete' ? 'Run this workout again' : 'Start today’s workout';
+    document.getElementById('workoutStorageNotice').hidden = true;
+    if (workoutMemory.storageError) {
+      const warning = document.getElementById('workoutStorageNotice');
+      warning.textContent = workoutMemory.storageError;
+      warning.hidden = false;
+    }
+  }
+
+  function renderWorkoutCompletion(session) {
+    const panel = document.getElementById('workoutCompletion');
+    panel.replaceChildren();
+    const title = workoutNode('h3', '', 'Workout complete');
+    const summary = session.answers.filter(answer => answer?.correct).length;
+    const score = workoutNode('p', '', `Fretboard recall: ${summary} of 5 correct. Elapsed practice: ${formatWorkoutTime(session.elapsedSeconds)}.`);
+    const reviews = Object.keys(workoutMemory.reviewQueue).filter(id =>
+      workoutMemory.reviewQueue[id]?.dueOn >= session.dayKey
+    );
+    panel.append(title, score);
+    if (reviews.length) {
+      panel.append(workoutNode('p', '', `Queued for another round tomorrow: ${reviews.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title || id).join(', ')}.`));
+    } else {
+      panel.append(workoutNode('p', '', 'Nothing was flagged for review. Your next workout will use a fresh set of fretboard questions.'));
+    }
+    const reflection = session.notes.trim();
+    if (reflection) panel.append(workoutNode('p', '', `Your note: ${reflection}`));
+    const actions = workoutNode('div', 'workout-action-row');
+    const repeat = workoutNode('button', 'primary', 'Repeat this workout');
+    repeat.type = 'button';
+    repeat.dataset.workoutRepeat = 'true';
+    const back = workoutNode('button', '', 'Back to the study desk');
+    back.type = 'button';
+    back.dataset.workoutReturn = 'true';
+    actions.append(repeat, back);
+    panel.append(actions);
+  }
+
+  function renderWorkoutQuestion(session, card) {
+    const index = session.answers.length;
+    if (index >= session.questions.length) {
+      card.append(workoutNode('p', 'workout-question', `Recall score: ${session.answers.filter(answer => answer?.correct).length} / 5`));
+      card.append(workoutNode('div', 'workout-drill-copy', 'Now voice your answer aloud on the guitar before moving to the progression round.'));
+      const actions = workoutNode('div', 'workout-action-row');
+      actions.append(
+        workoutRatingButton('Solid — move to the progression', 'solid'),
+        workoutRatingButton('Review these again tomorrow', 'review')
+      );
+      card.append(actions);
+      return;
+    }
+
+    const question = session.questions[index];
+    const prompt = workoutNode('p', 'workout-question', `Find ${question.targetNote} on the ${question.stringName} string. Which fret?`);
+    prompt.tabIndex = -1;
+    card.append(workoutNode('p', 'workout-kicker', `QUESTION ${index + 1} OF ${session.questions.length}`), prompt);
+    card.append(workoutNode('p', 'workout-drill-copy', 'Say your answer before you look at the choices. “Open” means fret 0.'));
+    const choices = workoutNode('div', 'workout-answer-grid');
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Choose the fret for this note');
+    const answer = session.answers[index];
+    for (const fret of question.choices) {
+      const option = workoutNode('button', '', fret === 0 ? 'Open string' : `Fret ${fret}`);
+      option.type = 'button';
+      option.dataset.workoutChoice = String(fret);
+      option.setAttribute('aria-pressed', String(answer?.choice === fret));
+      if (answer) {
+        option.disabled = true;
+        if (fret === question.correctFret) option.classList.add('is-correct');
+        if (answer.choice === fret && !answer.correct) option.classList.add('is-incorrect');
+      }
+      choices.append(option);
+    }
+    card.append(choices);
+    const feedback = workoutNode('p', 'workout-answer-feedback');
+    feedback.id = 'workoutAnswerFeedback';
+    feedback.setAttribute('role', 'status');
+    feedback.tabIndex = -1;
+    if (answer) {
+      feedback.textContent = answer.correct
+        ? `Correct — ${question.targetNote} is ${question.correctFret === 0 ? 'the open string' : `at fret ${question.correctFret}`} on ${question.stringName}.`
+        : `Not quite. ${question.targetNote} is ${question.correctFret === 0 ? 'the open string' : `at fret ${question.correctFret}`} on ${question.stringName}.`;
+    }
+    card.append(feedback);
+    if (answer) {
+      const next = workoutNode('button', 'primary', index === session.questions.length - 1 ? 'See your recall score' : 'Next question');
+      next.type = 'button';
+      next.dataset.workoutNextQuestion = 'true';
+      const actions = workoutNode('div', 'workout-action-row');
+      actions.append(next);
+      card.append(actions);
+    }
+  }
+
+  function renderWorkoutExercise(session) {
+    const card = document.getElementById('workoutExerciseCard');
+    card.replaceChildren();
+    const block = WORKOUT_BLOCKS[session.stepIndex];
+    const review = Boolean(session.reviewing[block.id]);
+    const stepLabel = workoutNode('p', 'workout-kicker', `DRILL ${session.stepIndex + 1} OF ${WORKOUT_BLOCKS.length} · ${block.minutes} MINUTES${review ? ' · REVIEW' : ''}`);
+    const title = workoutNode('h3', '', block.title);
+    title.id = 'workoutExerciseTitle';
+    card.append(stepLabel, title);
+
+    if (block.id === 'fretboard') {
+      card.append(workoutNode('p', '', 'Build fast note recall across all six strings. Say the answer first, then use the fretboard to check yourself.'));
+      renderWorkoutQuestion(session, card);
+      return;
+    }
+
+    if (block.id === 'progression') {
+      const progression = state.progression || [];
+      const chords = progression.map(chord => `${NOTES[chord.r]} ${QUALITIES[chord.q]?.label || chord.q}`);
+      card.append(workoutNode('p', '', 'Use the progression in the instrument bar above. Aim for four clean passes at a tempo that lets every change land on the beat.'));
+      const details = workoutNode('div', 'workout-drill-copy');
+      details.append(workoutNode('p', '', `Current progression: ${chords.join('  →  ') || 'Load a progression in Stage 04.'}`));
+      details.append(workoutNode('p', '', 'Keep one common tone anchored when it fits. Listen for the guide tones moving into the next chord.'));
+      card.append(details);
+      const actions = workoutNode('div', 'workout-action-row');
+      actions.append(
+        workoutRatingButton('Four clean passes', 'solid'),
+        workoutRatingButton('Review this progression tomorrow', 'review')
+      );
+      card.append(actions);
+      return;
+    }
+
+    if (block.id === 'lick') {
+      const lick = getActiveLick();
+      card.append(workoutNode('p', '', 'Hear the phrase once at full speed, slow it down with the instrument controls, then try it from memory before playing along again.'));
+      card.append(workoutNode('p', 'workout-lick-title', lick?.title || 'Selected lick'));
+      card.append(workoutNode('div', 'workout-drill-copy', 'For a second round, transpose the phrase to a nearby key. You can use the Stage 05 playback and clickable TAB above.'));
+      const actions = workoutNode('div', 'workout-action-row');
+      actions.append(
+        workoutRatingButton('I played it from memory', 'solid'),
+        workoutRatingButton('Review this lick tomorrow', 'review')
+      );
+      card.append(actions);
+      return;
+    }
+
+    card.append(workoutNode('p', '', 'Write one thing that felt easier and one thing to work on next time. A short note is enough.'));
+    const textarea = document.createElement('textarea');
+    textarea.id = 'workoutReflectionInput';
+    textarea.className = 'workout-reflection';
+    textarea.maxLength = 500;
+    textarea.placeholder = 'Example: The G7 change landed cleanly at 68 BPM; I want to find the 3rd faster.';
+    textarea.setAttribute('aria-label', 'Reflection and focus for your next practice session');
+    textarea.value = session.notes || '';
+    card.append(textarea);
+    const actions = workoutNode('div', 'workout-action-row');
+    const finish = workoutNode('button', 'primary', 'Finish today’s workout');
+    finish.type = 'button';
+    finish.dataset.workoutFinish = 'true';
+    actions.append(finish);
+    card.append(actions);
+  }
+
+  function renderWorkoutPanel() {
+    const panel = document.getElementById('todayWorkoutPanel');
+    if (!panel || panel.hidden) return;
+    const session = ensureTodayWorkout();
+    renderWorkoutOverview(session);
+    if (session.status === 'active') {
+      const current = WORKOUT_BLOCKS[Math.min(session.stepIndex, WORKOUT_BLOCKS.length - 1)];
+      document.getElementById('workoutStepProgress').textContent =
+        `DRILL ${session.stepIndex + 1} OF ${WORKOUT_BLOCKS.length} · ${current.minutes} MIN TARGET`;
+      document.getElementById('workoutClockButton').textContent = session.startedAt ? 'Pause timer' : 'Resume timer';
+      const progress = document.querySelector('.workout-progress-track');
+      progress.setAttribute('aria-valuenow', String(session.stepIndex));
+      document.getElementById('workoutProgressFill').style.width = `${session.stepIndex / WORKOUT_BLOCKS.length * 100}%`;
+      renderWorkoutExercise(session);
+      renderWorkoutClock();
+    } else if (session.status === 'complete') {
+      renderWorkoutCompletion(session);
+    }
+  }
+
+  function saveWorkoutRating(blockId, rating) {
+    const session = ensureTodayWorkout();
+    const block = WORKOUT_BLOCKS[session.stepIndex];
+    if (!block || block.id !== blockId) return;
+    session.ratings[blockId] = rating;
+    if (rating === 'review') {
+      const review = { dueOn: nextLocalDayKey(session.dayKey) };
+      if (blockId === 'fretboard') {
+        const missedIndex = session.answers.findIndex(answer => !answer?.correct);
+        review.question = cloneWorkoutValue(session.questions[missedIndex >= 0 ? missedIndex : 0]);
+      } else if (blockId === 'progression') {
+        review.snapshot = captureProgressionForWorkout();
+      } else if (blockId === 'lick') {
+        review.snapshot = captureLickForWorkout();
+      }
+      workoutMemory.reviewQueue[blockId] = review;
+    } else {
+      delete workoutMemory.reviewQueue[blockId];
+    }
+    session.stepIndex += 1;
+    saveWorkoutMemory();
+    if (session.stepIndex < WORKOUT_BLOCKS.length - 1) {
+      setWorkoutExerciseStage(session.stepIndex);
+    } else {
+      renderWorkoutPanel();
+    }
+  }
+
+  function setWorkoutExerciseStage(stepIndex) {
+    const block = WORKOUT_BLOCKS[stepIndex];
+    if (!block) return;
+    if (state.timerId) clearInterval(state.timerId);
+    state.timerId = null;
+    state.isPlaying = false;
+    state.isPaused = false;
+    state.pausedLitNotes = [];
+    if (state.isPlayingLick || state.lickStepTimers.length || state.lickLoopTimerId) {
+      stopLickPlayback(true);
+    }
+
+    if (block.id === 'fretboard') {
+      state.stage = 'foundation';
+    } else if (block.id === 'progression') {
+      state.stage = 'voiceleading';
+      const session = ensureTodayWorkout();
+      const progression = session.reviewing.progression?.snapshot || session.progressionSnapshot;
+      if (progression?.chords) {
+        state.progression = cloneWorkoutValue(progression.chords);
+        state.loopPairOnly = Boolean(progression.loopPairOnly);
+        state.stringSet = progression.stringSet || state.stringSet;
+        state.voiceAnchorFret = progression.voiceAnchorFret || state.voiceAnchorFret;
+        state.bpm = progression.bpm || state.bpm;
+        state.groovePattern = progression.groovePattern || state.groovePattern;
+      }
+      state.activeChordIdx = 0;
+      state.currentBeat = 0;
+    } else if (block.id === 'lick') {
+      state.stage = 'licks';
+      const session = ensureTodayWorkout();
+      const lick = session.reviewing.lick?.snapshot || session.lickSnapshot;
+      if (lick?.styleCategory && LICKS_BY_STYLE[lick.styleCategory]) {
+        state.styleCategory = lick.styleCategory;
+        state.lickIndexByStyle[lick.styleCategory] = Math.min(lick.lickIndex || 0, LICKS_BY_STYLE[lick.styleCategory].length - 1);
+        if (Number.isFinite(lick.bpm)) state.bpm = lick.bpm;
+        if (lick.groovePattern) state.groovePattern = lick.groovePattern;
+        applyActiveLickSetup();
+      }
+    }
+    state.selectedTriadIdx = null;
+    saveState();
+    renderAll();
+    const title = document.getElementById('workoutExerciseTitle');
+    if (title) title.focus();
+  }
+
+  function beginTodayWorkout() {
+    let session = ensureTodayWorkout();
+    if (session.status === 'complete') {
+      session = createDailyWorkout(getLocalDayKey(), workoutMemory.reviewQueue);
+      session.progressionSnapshot = captureProgressionForWorkout();
+      session.lickSnapshot = captureLickForWorkout();
+      workoutMemory.session = session;
+    }
+    if (session.status !== 'active') {
+      session.status = 'active';
+      session.stepIndex = 0;
+    }
+    saveWorkoutMemory();
+    setWorkoutView(true);
+    startWorkoutClock();
+    setWorkoutExerciseStage(session.stepIndex);
+  }
+
+  function completeTodayWorkout() {
+    const session = ensureTodayWorkout();
+    session.elapsedSeconds = workoutElapsedSeconds(session);
+    session.startedAt = null;
+    session.status = 'complete';
+    session.completedAt = new Date().toISOString();
+    workoutMemory.history.unshift({
+      dayKey: session.dayKey,
+      elapsedSeconds: session.elapsedSeconds,
+      ratings: cloneWorkoutValue(session.ratings),
+      notes: session.notes,
+      correctAnswers: session.answers.filter(answer => answer?.correct).length,
+    });
+    workoutMemory.history = workoutMemory.history.slice(0, 40);
+    if (workoutClockInterval) clearInterval(workoutClockInterval);
+    workoutClockInterval = null;
+    saveWorkoutMemory();
+    renderWorkoutPanel();
+  }
+
+  document.getElementById('todayWorkoutButton').setAttribute('aria-label', 'Open your focused 20-minute practice workout');
+  document.getElementById('todayWorkoutButton').addEventListener('click', () => {
+    const isOpen = !document.getElementById('todayWorkoutPanel').hidden;
+    if (isOpen) setWorkoutView(false);
+    else setWorkoutView(true);
+  });
+
+  document.getElementById('workoutReturnButton').addEventListener('click', () => setWorkoutView(false));
+  document.getElementById('workoutBeginButton').addEventListener('click', beginTodayWorkout);
+  document.getElementById('workoutClockButton').addEventListener('click', () => {
+    if (workoutMemory.session?.startedAt) pauseWorkoutClock();
+    else startWorkoutClock();
+    renderWorkoutPanel();
+  });
+
+  document.getElementById('todayWorkoutPanel').addEventListener('click', event => {
+    const answerButton = event.target.closest('[data-workout-choice]');
+    if (answerButton && !answerButton.disabled) {
+      const session = ensureTodayWorkout();
+      const questionIndex = session.answers.length;
+      const question = session.questions[questionIndex];
+      if (!question) return;
+      const choice = Number(answerButton.dataset.workoutChoice);
+      session.answers.push({ choice, correct: choice === question.correctFret });
+      saveWorkoutMemory();
+      renderWorkoutPanel();
+      document.getElementById('workoutAnswerFeedback')?.focus();
+      return;
+    }
+
+    if (event.target.closest('[data-workout-next-question]')) {
+      renderWorkoutPanel();
+      document.getElementById('workoutExerciseTitle')?.focus();
+      return;
+    }
+
+    const rating = event.target.closest('[data-workout-rating]');
+    if (rating) {
+      const session = ensureTodayWorkout();
+      const block = WORKOUT_BLOCKS[session.stepIndex];
+      if (block) saveWorkoutRating(block.id, rating.dataset.workoutRating);
+      return;
+    }
+
+    if (event.target.closest('[data-workout-finish]')) {
+      completeTodayWorkout();
+      return;
+    }
+
+    if (event.target.closest('[data-workout-repeat]')) {
+      beginTodayWorkout();
+      return;
+    }
+
+    if (event.target.closest('[data-workout-return]')) setWorkoutView(false);
+  });
+
+  document.getElementById('todayWorkoutPanel').addEventListener('input', event => {
+    if (event.target.id !== 'workoutReflectionInput') return;
+    const session = ensureTodayWorkout();
+    session.notes = event.target.value;
+    saveWorkoutMemory();
+  });
+
+  window.addEventListener('pagehide', pauseWorkoutClock);
 
   function clearLickPlaybackTimers() {
     state.lickStepTimers.forEach(t => clearTimeout(t));
@@ -2590,6 +3204,7 @@
     renderVoiceLeadingPanel();
     renderLessonPanel();
     renderLicksStudio();
+    renderWorkoutPanel();
   }
 
   // Event Listeners
@@ -2599,6 +3214,7 @@
     presetSelect: 'Progression preset', styleCategorySelect: 'Lick style', grooveSelect: 'Practice feel or band groove',
     bpmSlider: 'Tempo in beats per minute', librarySearchInput: 'Search lessons and licks',
     drumsBtn: 'Toggle drums and metronome', micBtn: 'Toggle guitar microphone input',
+    todayWorkoutButton: 'Open your focused 20-minute practice workout',
   };
   Object.entries(controlLabels).forEach(([id, label]) => {
     document.getElementById(id).setAttribute('aria-label', label);
