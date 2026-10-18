@@ -868,6 +868,620 @@ canvas {
   }
 }
 
+/* ── Study-room redesign: dark instrument dock / parchment learning surface ── */
+:root {
+  --study-paper: #e7dcc8;
+  --study-paper-light: #f1e9da;
+  --study-ink: #36251c;
+  --study-ink-soft: #695444;
+  --study-rule: #c5b299;
+}
+
+body {
+  padding: 0 !important;
+  background: #d8c8ae !important;
+}
+
+.studio {
+  width: 100%;
+  height: 100dvh;
+  gap: 0 !important;
+  background:
+    linear-gradient(90deg, rgba(110,78,49,.06) 1px, transparent 1px) 0 0 / 24px 24px,
+    #d8c8ae;
+}
+
+.pinned-visualizer-deck {
+  padding: 9px clamp(12px, 2vw, 30px) 10px !important;
+  gap: 7px !important;
+  border-bottom: 2px solid #8b6746 !important;
+  box-shadow: 0 8px 20px rgba(45,27,18,.22);
+}
+
+.topbar {
+  min-height: 35px;
+}
+
+.brand h1 {
+  font-size: 1.4rem !important;
+  letter-spacing: -.055em !important;
+}
+
+.brand .layout-badge {
+  border: 0 !important;
+  background: transparent !important;
+  color: #c5aa88 !important;
+  padding-left: 0 !important;
+  font-family: var(--font-mono);
+  font-size: .56rem !important;
+  text-transform: uppercase;
+  letter-spacing: .075em;
+}
+
+.stage-tabs {
+  background: #1b1310 !important;
+  border: 0 !important;
+  padding: 2px !important;
+}
+
+.stage-tab {
+  padding: 6px 10px !important;
+  border-radius: 4px !important;
+}
+
+.fretboard-card {
+  padding: 6px 12px 6px !important;
+  gap: 4px !important;
+  border-radius: 6px !important;
+  border: 1px solid #8a6243 !important;
+  background:
+    linear-gradient(110deg, rgba(94,51,29,.32), transparent 44%),
+    linear-gradient(180deg, #2b1d18 0%, #1d1411 100%) !important;
+  box-shadow: inset 0 1px rgba(255,230,196,.1), 0 3px 12px rgba(0,0,0,.28) !important;
+}
+
+.workbench-bar {
+  padding-bottom: 5px !important;
+}
+
+.workbench-bar > .control-cluster:last-child {
+  padding-left: 10px;
+  border-left: 1px solid #624637;
+}
+
+.control-cluster {
+  gap: 5px 8px !important;
+}
+
+.field label {
+  font-size: .59rem !important;
+}
+
+.fretboard-card select,
+.fretboard-card button,
+.fretboard-card input[type="range"] {
+  min-height: 28px;
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+  font-size: .7rem !important;
+}
+
+.fretboard-card select {
+  padding-right: 22px !important;
+}
+
+.fretboard-card canvas {
+  max-height: clamp(92px, 15vh, 145px) !important;
+}
+
+.fretboard-footer {
+  min-height: 25px;
+  padding-top: 4px !important;
+}
+
+.studio-split-deck {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 16px clamp(12px, 2vw, 30px) 18px;
+  grid-template-columns: minmax(250px, 300px) minmax(0, 1fr) !important;
+  gap: clamp(16px, 2vw, 30px) !important;
+  background:
+    radial-gradient(ellipse at 76% 0, rgba(255,251,240,.36), transparent 48%),
+    linear-gradient(120deg, #d9c8ad 0%, #e5d8c2 52%, #d8c7a9 100%);
+}
+
+.library-sidebar,
+.detail-workspace {
+  color: var(--study-ink) !important;
+  scrollbar-color: #9c7953 #d5c4a9;
+}
+
+.library-sidebar {
+  padding: 0 14px 14px !important;
+  gap: 10px !important;
+  border: 0 !important;
+  border-right: 1px solid #b39c7d !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.sidebar-header {
+  top: -1px;
+  margin: 0 -14px;
+  padding: 4px 14px 12px;
+  border-bottom: 1px solid #aa9070;
+  background: rgba(225,212,190,.96);
+}
+
+.sidebar-title {
+  color: #543a29 !important;
+  font-family: var(--font-display) !important;
+  font-size: 1.04rem !important;
+  line-height: 1.1;
+  letter-spacing: -.02em !important;
+  text-transform: none !important;
+}
+
+.library-sidebar .seg-switch {
+  border: 1px solid #a58a69 !important;
+  background: #d4c1a3 !important;
+}
+
+.library-sidebar .seg-btn {
+  color: #6e5844 !important;
+}
+
+.library-sidebar .seg-btn.active {
+  border: 0 !important;
+  background: #4b3426 !important;
+  color: #f2dfbe !important;
+}
+
+.sidebar-search {
+  min-height: 38px;
+  border: 1px solid #ad9575 !important;
+  border-radius: 4px !important;
+  background: rgba(246,239,225,.86) !important;
+  color: #38281e !important;
+  box-shadow: inset 0 1px 2px rgba(88,61,36,.08);
+}
+
+.sidebar-search::placeholder {
+  color: #796552;
+  opacity: 1;
+}
+
+.nav-group {
+  gap: 2px !important;
+}
+
+.nav-group-header {
+  top: 42px;
+  padding: 10px 2px 5px !important;
+  border-top: 1px solid #b8a487 !important;
+  background: #dfd0b8 !important;
+  color: #82613d !important;
+  font-size: .62rem !important;
+  letter-spacing: .11em !important;
+}
+
+.nav-item-btn {
+  position: relative;
+  padding: 8px 9px 8px 11px !important;
+  border: 0 !important;
+  border-radius: 3px !important;
+  color: #49362a !important;
+  font-size: .75rem !important;
+}
+
+.nav-item-btn:hover {
+  background: rgba(250,244,232,.58) !important;
+  border-color: transparent !important;
+  color: #2e1f17 !important;
+}
+
+.nav-item-btn.active {
+  background: #f1e7d5 !important;
+  box-shadow: inset 3px 0 #9a642e !important;
+  color: #482a18 !important;
+  font-weight: 700;
+}
+
+.nav-item-btn.active::before {
+  display: none;
+}
+
+.nav-item-sub {
+  color: #806a53 !important;
+}
+
+.detail-workspace {
+  gap: 14px !important;
+  padding: 0 2px 12px 0;
+}
+
+.lesson-studio,
+.licks-studio,
+.voice-leading-panel {
+  color: var(--study-ink);
+}
+
+.lesson-studio,
+.licks-studio {
+  position: relative;
+  padding: 18px 22px 20px !important;
+  gap: 15px !important;
+  border: 0 !important;
+  border-top: 3px solid #8e613a !important;
+  border-radius: 2px !important;
+  background: rgba(246,239,226,.94) !important;
+  box-shadow: 0 5px 16px rgba(73,49,29,.11), inset 0 1px rgba(255,255,255,.8) !important;
+}
+
+.lesson-studio::after,
+.licks-studio::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  background: linear-gradient(225deg, #d7c5a8 0 49%, transparent 51%);
+  pointer-events: none;
+}
+
+.workspace-header-row {
+  align-items: center !important;
+  padding-bottom: 14px !important;
+  border-bottom: 1px solid #c6b59a !important;
+}
+
+.lesson-header-block h2,
+#lickTitle {
+  color: #3e291d !important;
+  font-size: clamp(1.6rem, 2.1vw, 2.18rem) !important;
+  line-height: 1.04;
+  letter-spacing: -.055em !important;
+}
+
+.lesson-header-block p,
+#lickSubtitle {
+  color: #79634d !important;
+  font-size: .83rem !important;
+}
+
+.lesson-presets-bar {
+  border: 0 !important;
+  border-left: 2px solid #a9743e !important;
+  border-radius: 0 !important;
+  background: #e9deca !important;
+  padding: 7px 10px !important;
+}
+
+.lesson-presets-label {
+  color: #875a31 !important;
+  font-size: .64rem !important;
+}
+
+.lesson-preset-btn {
+  min-height: 28px;
+  border: 1px solid #c3ae8e !important;
+  border-radius: 3px !important;
+  background: #f2e8d7 !important;
+  color: #553b29 !important;
+}
+
+.lesson-preset-btn.active-preset {
+  border-color: #96683b !important;
+  background: #e3ceb0 !important;
+  color: #422819 !important;
+}
+
+.tab-sheet-card,
+.lesson-card-pane {
+  border: 1px solid #c6b497 !important;
+  border-radius: 3px !important;
+  background: #e8dcc7 !important;
+  box-shadow: inset 0 1px rgba(255,255,255,.38);
+}
+
+.tab-sheet-card {
+  padding: 13px 14px !important;
+}
+
+.tab-sheet-header {
+  color: #5a422e;
+}
+
+.tab-ascii {
+  border-left: 3px solid #9a693a !important;
+  border-radius: 2px !important;
+  background: #f3ebdc !important;
+  color: #38271d !important;
+  box-shadow: inset 0 0 0 1px rgba(126,92,56,.07);
+}
+
+.lick-steps-strip {
+  gap: 5px !important;
+}
+
+.lick-step-card {
+  min-height: 70px;
+  padding: 8px 9px !important;
+  border: 1px solid #c8b395 !important;
+  border-radius: 3px !important;
+  background: #e9deca !important;
+  color: #3d2b20 !important;
+}
+
+.lick-step-card:hover {
+  background: #f4ead8 !important;
+}
+
+.lick-step-card.playing {
+  border-color: #956735 !important;
+  background: #dfc69e !important;
+  box-shadow: inset 0 0 0 1px #b0844f !important;
+}
+
+.step-top,
+.step-tech {
+  color: #755d45 !important;
+}
+
+.step-main {
+  color: #352319 !important;
+}
+
+.lesson-grid {
+  grid-template-columns: minmax(0, 1.12fr) minmax(280px, .88fr) !important;
+  gap: 12px !important;
+}
+
+.lesson-card-pane {
+  padding: 15px !important;
+  gap: 11px !important;
+  color: #432f22 !important;
+}
+
+.pane-kicker,
+.motion-title {
+  color: #895d34 !important;
+}
+
+.lesson-prose,
+.watch-list,
+.exercise-steps {
+  color: #4e3929 !important;
+}
+
+.lesson-prose code,
+.watch-list code {
+  background: #d9c7a9 !important;
+  color: #57361f !important;
+}
+
+.exercise-title {
+  color: #39271c !important;
+  font-size: 1.22rem !important;
+}
+
+.cando-box {
+  border: 1px solid #9ca17b !important;
+  border-radius: 3px !important;
+  background: #e1e3cd !important;
+  color: #3f4932 !important;
+}
+
+.cando-box strong {
+  color: #576641 !important;
+}
+
+.voice-leading-panel {
+  gap: 11px !important;
+}
+
+.chord-card,
+.motion-strip {
+  border: 1px solid #bca78a !important;
+  border-radius: 3px !important;
+  background: #f0e6d5 !important;
+  color: #3e2b20 !important;
+  box-shadow: 0 3px 9px rgba(73,49,29,.1) !important;
+}
+
+.chord-card.active {
+  border-color: #986a3b !important;
+  background: #e7d5b8 !important;
+  box-shadow: inset 3px 0 #986a3b !important;
+}
+
+.chord-symbol {
+  color: #3d281b !important;
+}
+
+.chord-roman {
+  color: #70451f !important;
+  background: #e4d1b2 !important;
+}
+
+.chord-voicing-meta {
+  color: #755f48 !important;
+}
+
+.chord-selects select {
+  background-color: #f8f1e5 !important;
+  color: #432f22 !important;
+  border-color: #bba383 !important;
+}
+
+.motion-title {
+  font-size: .68rem !important;
+}
+
+.voice-pill {
+  border-color: #c0a98a !important;
+  background: #e8dcc7 !important;
+  color: #443023 !important;
+}
+
+.voice-pill.common {
+  border-color: #8c9870 !important;
+  background: #e2e5d2 !important;
+}
+
+.delta-badge {
+  color: #805426 !important;
+  background: #dfcfb4 !important;
+}
+
+.coach-box {
+  border-color: #c4ad8e !important;
+  border-radius: 3px !important;
+  background: #e8dcc7 !important;
+  color: #4a3627 !important;
+}
+
+.coach-box-title {
+  color: #895c33 !important;
+}
+
+.coach-box code {
+  color: #58371f !important;
+  background: #d7c4a4 !important;
+}
+
+.library-sidebar input:focus-visible,
+.detail-workspace button:focus-visible,
+.detail-workspace select:focus-visible,
+.detail-workspace .lick-step-card:focus-visible {
+  outline-color: #71451f !important;
+  box-shadow: 0 0 0 4px rgba(113,69,31,.18) !important;
+}
+
+@media (min-width: 781px) {
+  .pinned-visualizer-deck {
+    flex: 0 0 auto;
+  }
+  .studio-split-deck {
+    grid-template-rows: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1120px) and (min-width: 781px) {
+  .studio-split-deck {
+    padding: 12px 14px;
+    grid-template-columns: minmax(210px, 245px) minmax(0, 1fr) !important;
+    gap: 15px !important;
+  }
+  .lesson-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .lesson-studio,
+  .licks-studio {
+    padding: 14px !important;
+  }
+}
+
+@media (max-width: 780px) {
+  body,
+  .studio {
+    height: 100dvh;
+    overflow: hidden;
+  }
+  .pinned-visualizer-deck {
+    padding: 6px 7px 7px !important;
+  }
+  .brand h1 {
+    font-size: 1.04rem !important;
+  }
+  .stage-tabs {
+    background: #1b1310 !important;
+  }
+  .stage-tab {
+    color: #d7c3a8 !important;
+  }
+  .fretboard-card canvas {
+    max-height: clamp(72px, 12vh, 102px) !important;
+  }
+  .studio-split-deck,
+  .studio-split-deck.sidebar-collapsed {
+    min-height: 0;
+    padding: 9px 9px 10px;
+    grid-template-rows: minmax(94px, 25%) minmax(0, 1fr) !important;
+    gap: 8px !important;
+  }
+  .library-sidebar {
+    border: 1px solid #b39c7d !important;
+    border-radius: 4px !important;
+    background: rgba(229,216,194,.88) !important;
+    padding: 0 9px 8px !important;
+  }
+  .sidebar-header {
+    margin: 0 -9px;
+    padding: 7px 9px;
+    background: rgba(229,216,194,.98);
+  }
+  .sidebar-title {
+    font-size: .88rem !important;
+  }
+  .nav-group-header {
+    top: 34px;
+  }
+  .detail-workspace {
+    gap: 8px !important;
+  }
+  .lesson-studio,
+  .licks-studio {
+    padding: 12px !important;
+    gap: 10px !important;
+  }
+  .lesson-header-block h2,
+  #lickTitle {
+    font-size: 1.55rem !important;
+  }
+  .lesson-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .progression-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .motion-strip {
+    padding: 10px !important;
+  }
+  .transition-coach-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 430px) {
+  .pinned-visualizer-deck {
+    gap: 4px !important;
+  }
+  .fretboard-card {
+    padding: 5px !important;
+  }
+  .fretboard-card canvas {
+    max-height: 72px !important;
+  }
+  .studio-split-deck,
+  .studio-split-deck.sidebar-collapsed {
+    padding: 6px;
+    grid-template-rows: minmax(84px, 21%) minmax(0, 1fr) !important;
+  }
+  .library-sidebar {
+    gap: 4px !important;
+  }
+  .nav-item-btn {
+    padding: 4px 6px !important;
+  }
+  .lesson-studio,
+  .licks-studio {
+    padding: 9px !important;
+  }
+}
+
 @media (min-width: 781px) {
   .topbar {
     flex-wrap: wrap !important;
