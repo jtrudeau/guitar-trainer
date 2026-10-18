@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%233a291b'/%3E%3Cpath d='M9 5v22M16 5v22M23 5v22M5 11h22M5 21h22' stroke='%23dfb16e'/%3E%3C/svg%3E">
   <title>Guitar Mastery Studio — Fretboard, Triads, CAGED, Voice Leading &amp; Style Book</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1007,7 +1008,7 @@
       margin-bottom: 2px;
     }
   </style>
-  <link href="./redesign.css" rel="stylesheet">
+  <link href="./workbench.css" rel="stylesheet">
 </head>
 <body>
 <div class="studio">
@@ -1018,7 +1019,8 @@
     <header class="topbar">
       <div class="brand">
         <h1>Guitar Mastery Studio</h1>
-        <span class="layout-badge">Pinned Fretboard + Split Curriculum Workbench (Spacebar = Pause/Resume)</span>
+        <span class="layout-badge">Harmony, in your hands.</span>
+        <span class="dock-scroll-hint">Scroll dock for all controls ↕</span>
       </div>
       <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
         <nav class="stage-tabs">
@@ -1038,7 +1040,7 @@
             <span class="step-num">05</span>Licks &amp; Style Book
           </button>
         </nav>
-        <button id="toggleSidebarBtn" title="Show or hide the left Curriculum & Style Library sidebar">📚 Library</button>
+        <button id="toggleSidebarBtn" aria-controls="librarySidebar" aria-expanded="true" title="Show or hide the left Curriculum & Style Library sidebar">📚 Library</button>
       </div>
     </header>
 
@@ -1232,7 +1234,13 @@
     </aside>
 
     <!-- Right Workspace: Active Lesson, TAB, or Voice Leading Studio -->
-    <main class="detail-workspace">
+    <main class="detail-workspace" data-view="playbook">
+      <nav class="workspace-view-tabs" aria-label="Study workspace views">
+        <span class="desk-label">THE STUDY DESK</span>
+        <button type="button" class="active" data-workspace-view="playbook" aria-pressed="true">Playbook</button>
+        <button type="button" data-workspace-view="practice" aria-pressed="false">Practice</button>
+        <button type="button" data-workspace-view="notes" aria-pressed="false">Notes &amp; technique</button>
+      </nav>
       <!-- Stage 4 Only: Progression & Concrete Voice-Leading Workbench -->
       <section class="voice-leading-panel" id="voiceLeadingPanel">
         <div class="progression-strip" id="progressionStrip"></div>
@@ -1291,7 +1299,7 @@
 
         <!-- Two-Column Concrete Fretboard Breakdown -->
         <div class="lesson-grid">
-          <div class="lesson-card-pane">
+          <div class="lesson-card-pane theory-pane">
             <div class="pane-kicker">Exact Fretboard Geometry &amp; Musical Secret</div>
             <div class="lesson-prose" id="lickSecret"></div>
             <div class="watch-box">
@@ -1300,7 +1308,7 @@
             </div>
           </div>
 
-          <div class="lesson-card-pane">
+          <div class="lesson-card-pane practice-pane">
             <div class="pane-kicker">Step-by-Step Physical Practice &amp; Picking</div>
             <h3 class="exercise-title" id="lickPracticeTitle"></h3>
             <p class="exercise-steps" id="lickPracticeSteps"></p>
@@ -1337,7 +1345,7 @@
         </div>
 
         <div class="lesson-grid">
-          <div class="lesson-card-pane">
+          <div class="lesson-card-pane theory-pane">
             <div class="pane-kicker">Exact String, Fret &amp; Finger Breakdown</div>
             <div class="lesson-prose" id="lessonConcept"></div>
             <div class="watch-box">
@@ -1346,7 +1354,7 @@
             </div>
           </div>
 
-          <div class="lesson-card-pane">
+          <div class="lesson-card-pane practice-pane">
             <div class="pane-kicker">Hands-On Guitar Workout</div>
             <h3 class="exercise-title" id="exerciseTitle"></h3>
             <p class="exercise-steps" id="exerciseSteps"></p>
@@ -1814,6 +1822,7 @@
       s === 'triads' && state.selectedTriadIdx !== null ? 'inline-flex' : 'none';
 
     document.getElementById('studioSplitDeck').classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+    document.getElementById('toggleSidebarBtn').setAttribute('aria-expanded', String(!state.sidebarCollapsed));
     document.getElementById('toggleSidebarBtn').classList.toggle('active-toggle', !state.sidebarCollapsed);
   }
 
@@ -1830,7 +1839,7 @@
     const fingered = assignFingersToVoicing(model.playableVoicing);
     const byString = new Map(fingered.map(n => [n.s, n]));
 
-    let html = `<span class="voicing-strip-label">Active Grip (${chName}):</span>`;
+    let html = `<span class="voicing-strip-label">ACTIVE GRIP<br>${chName}</span>`;
     // Show strings from 6th (E2, s=5) to 1st (E4, s=0)
     for (let s = 5; s >= 0; s--) {
       const item = byString.get(s);
@@ -1838,10 +1847,13 @@
         const noteName = NOTES[item.midi % 12];
         const shortFinger = item.finger.split(' ')[0];
         html += `<span class="string-chip" title="${STRING_NAMES[s]} Fret ${item.f}: ${noteName} (${item.role}) • Finger: ${item.finger}">
-          <strong>${STRING_NAMES[s]}</strong>: Fr ${item.f} (${noteName}/${item.role} • F:${shortFinger})
+          <strong class="grip-string">${STRING_NAMES[s]}</strong>
+          <span class="grip-fret">Fr ${item.f}</span>
+          <span class="grip-note">${noteName} <em>${item.role}</em></span>
+          <span class="grip-finger">F:${shortFinger}</span>
         </span>`;
       } else {
-        html += `<span class="string-chip muted-string">${STRING_NAMES[s]}: X</span>`;
+        html += `<span class="string-chip muted-string"><strong class="grip-string">${STRING_NAMES[s]}</strong><span class="grip-fret">×</span><span class="grip-note">Muted</span></span>`;
       }
     }
     stripEl.innerHTML = html;
@@ -2067,6 +2079,15 @@
       `;
       card.addEventListener('click', () => {
         // Clicking a step card auditions that note AND locks it on the fretboard so the user can inspect it
+        clearLickPlaybackTimers();
+        if (state.lickLoopTimerId) clearTimeout(state.lickLoopTimerId);
+        state.lickLoopTimerId = null;
+        clearInterval(state.timerId);
+        state.timerId = null;
+        state.isPlaying = false;
+        state.isPlayingLick = false;
+        state.isPaused = true;
+        document.getElementById('playBtn').textContent = '▶ Play Groove';
         state.activeLickStepIdx = idx;
         const sameBeatNotes = lick.notes.filter(sn => Math.abs(sn.beat - n.beat) < 0.03);
         state.pausedLitNotes = sameBeatNotes.map(sn => ({
@@ -2079,9 +2100,25 @@
         });
         document.querySelectorAll('.lick-step-card').forEach((cEl, cIdx) => {
           const cn = lick.notes[cIdx];
-          cEl.classList.toggle('playing', cn && Math.abs(cn.beat - n.beat) < 0.03);
+          const active = cn && Math.abs(cn.beat - n.beat) < 0.03;
+          cEl.classList.toggle('playing', active);
+          cEl.setAttribute('aria-pressed', String(Boolean(active)));
         });
+        document.getElementById('liveNoteReadout').textContent =
+          `⏸ Lick Step #${idx + 1} — Notes locked (Resume or Spacebar)`;
+        syncPauseButtons();
         renderFretboard();
+      });
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `Lick step ${idx + 1}: ${STRING_NAMES[n.s]}, fret ${n.f}, ${noteName}, ${n.tech || 'picked note'}`);
+      card.setAttribute('aria-pressed', String(card.classList.contains('playing')));
+      card.addEventListener('keydown', event => {
+        if (event.code === 'Space' || event.code === 'Enter') {
+          event.preventDefault();
+          event.stopPropagation();
+          card.click();
+        }
       });
       stepsStrip.appendChild(card);
     });
@@ -2556,6 +2593,28 @@
   }
 
   // Event Listeners
+  const controlLabels = {
+    rootSelect: 'Chord root', qualitySelect: 'Chord quality', stringSetSelect: 'Active string set',
+    inversionSelect: 'Chord inversion', cagedSelect: 'CAGED shape', scaleOverlaySelect: 'Scale overlay',
+    presetSelect: 'Progression preset', styleCategorySelect: 'Lick style', grooveSelect: 'Practice feel or band groove',
+    bpmSlider: 'Tempo in beats per minute', librarySearchInput: 'Search lessons and licks',
+    drumsBtn: 'Toggle drums and metronome', micBtn: 'Toggle guitar microphone input',
+  };
+  Object.entries(controlLabels).forEach(([id, label]) => {
+    document.getElementById(id).setAttribute('aria-label', label);
+  });
+
+  document.querySelectorAll('[data-workspace-view]').forEach(button => {
+    button.addEventListener('click', () => {
+      document.querySelector('.detail-workspace').dataset.view = button.dataset.workspaceView;
+      document.querySelectorAll('[data-workspace-view]').forEach(tab => {
+        const active = tab === button;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-pressed', String(active));
+      });
+    });
+  });
+
   document.querySelectorAll('.stage-tab').forEach(btn => {
     btn.addEventListener('click', () => {
       stopLickPlayback();
