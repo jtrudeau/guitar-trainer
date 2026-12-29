@@ -1010,6 +1010,7 @@
   </style>
   <link href="./src/styles/workbench.css" rel="stylesheet">
   <link href="./src/styles/score.css" rel="stylesheet">
+  <link href="./src/styles/followAlong.css" rel="stylesheet">
 </head>
 <body>
 <div class="studio">
@@ -2908,7 +2909,7 @@
     const fretboardCardEl = document.getElementById('fretboardCard');
     if (fretboardCardEl) {
       const showFretboard =
-        (mode === 'practice' && (personalStudio?.practiceShowNeck || personalStudio?.practiceItem?.kind === 'lick')) ||
+        (mode === 'practice' && Boolean(personalStudio?.practiceShowNeck)) ||
         mode === 'lab' ||
         (mode === 'play' && Boolean(personalStudio?.playShowNeck));
       fretboardCardEl.hidden = !showFretboard;
@@ -4125,6 +4126,20 @@
       personalStudio.returnToPlay(true);
     } else return;
     e.preventDefault();
+  });
+
+  // Left/Right Arrow keys: step note-by-note through the active Follow-Along TAB & 3-Lane Fretboard!
+  window.addEventListener('keydown', e => {
+    if ((e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') || e.isComposing || e.defaultPrevented ||
+        e.metaKey || e.ctrlKey || e.altKey ||
+        !document.getElementById('libraryModal').hidden ||
+        document.activeElement?.matches('textarea, select, input') ||
+        document.activeElement?.isContentEditable) return;
+    if (state.appMode === 'practice' || state.appMode === 'play') {
+      if (personalStudio.stepFollowAlong(e.key === 'ArrowRight' ? 1 : -1)) {
+        e.preventDefault();
+      }
+    }
   });
 
   // Spacebar shortcut for Pause / Resume (unless typing in an input/textarea or focused on a button/select)

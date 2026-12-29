@@ -24,6 +24,15 @@ import { escapeText } from '../songs/songWorkbench.js';
 import { chordLabel, gripDiagrams, motionCue } from './score.js';
 import { playPosition, passageIndices, practicePassage, rememberLocalSong, localSongLink } from './passage.js';
 import { renderBarsToAsciiTab } from '../songs/songLibrary.js';
+import {
+  buildThreeLaneTriadSequence,
+  buildChordChangeSequence,
+  buildLickSequence,
+  buildSongSectionSequence,
+  renderInteractiveSvgTab,
+  renderZoomedLaneFretboard,
+  renderNowPlayingCard
+} from './followAlong.js';
 
 /**
  * Orchestrates the calm, uncluttered 3-mode Personal Studio:
@@ -116,11 +125,19 @@ export class PersonalStudioController {
     this.practiceLickLoop = true;
     this.practiceFeedbackMsg = '';
 
-    // Play Stage clean drawer toggles (closed by default for calm, uncluttered stage!)
+    // Interactive Follow-Along state (SVG TAB + Zoomed 3-Lane Fretboard + Arrow-Key Stepper)
+    this.followAlongSeq = null;
+    this.followAlongStepIdx = -1;
+    this.followAlongTimers = [];
+    this.lanesChord = { r: 0, q: 'maj' }; // Default C major (synced to active song's first chord when opening 3-Lane tab)
+    this.lanesUpAndDown = false;
+    this.lanesClickOn = true;
+
+    // Play Stage clean drawer toggles
     this.practiceShowNeck = false;
     this.playShowNeck = false;
     try { this.playShowNeck = localStorage.getItem('gms.playNeck') === 'show'; } catch {}
-    this.playShowTab = false;
+    this.playShowTab = true;
     this.playShowImport = false;
     this.playShowMirror = false;
 
@@ -299,7 +316,131 @@ export class PersonalStudioController {
     }
     this.practiceLickTimers.forEach(id => clearTimeout(id));
     this.practiceLickTimers = [];
+    this.clearFollowAlongTimers();
     if (this.clearAudioTimers) this.clearAudioTimers();
+  }
+
+  clearFollowAlongTimers() {
+    this.followAlongTimers.forEach(id => clearTimeout(id));
+    this.followAlongTimers = [];
+  }
+
+  /**
+   * Plays a single Follow-Along TAB step (or chord strum) and lights up the SVG TAB + Zoomed 3-Lane Fretboard.
+   */
+  selectFollowAlongStep(stepIdx, fromMode = null) {
+    const seq = this.followAlongSeq;
+    if (!seq || !seq.steps?.length) return;
+    const wrapped = ((stepIdx % seq.steps.length) + seq.steps.length) % seq.steps.length;
+    const step = seq.steps[wrapped];
+    if (!step) return;
+
+    this.clearFollowAlongTimers();
+    if (this.ensureAudioReady) this.ensureAudioReady();
+    this.followAlongStepIdx = wrapped;
+
+    const st = this.getAppState();
+    st.pausedLitNotes = step.notes.map(n => ({ s: n.s, f: n.f, midi: n.midi }));
+    step.notes.forEach((n, i) => {
+      if (this.playNote) this.playNote(n.midi, i * 0.024, 1.5, 0.25, { s: n.s, f: n.f, fromClick: true });
+    });
+
+    const mode = fromMode || st.appMode;
+    if (mode === 'practice') this.renderPractice();
+    else if (mode === 'play') this.renderPlay();
+    if (this.onRenderFretboard) this.onRenderFretboard();
+  }
+
+  /**
+   * Auditions one chunk (Lane 1 / Lane 2 / Fast lane, or Bar 1 / Bar 2, or Phrase 1) sequentially.
+   */
+  playFollowAlongGroup(groupIdx, fromMode = null) {
+    const seq = this.followAlongSeq;
+    const group = seq?.groups?.[groupIdx];
+    if (!seq || !group || !group.stepIndices?.length) return;
+
+    this.clearFollowAlongTimers();
+    if (this.ensureAudioReady) this.ensureAudioReady();
+    const bpm = this.practiceItem?.bpm || this.songWorkbench?.getActiveSong()?.bpm || 72;
+    const stepMs = Math.max(190, Math.round((60 / Math.max(40, bpm)) * 500));
+    const mode = fromMode || this.getAppState().appMode;
+
+    group.stepIndices.forEach((sIdx, i) => {
+      const tid = setTimeout(() => {
+        const step = seq.steps[sIdx];
+        if (!step) return;
+        this.followAlongStepIdx = sIdx;
+        step.notes.forEach((n, ni) => {
+          if (this.playNote) this.playNote(n.midi, ni * 0.02, 1.1, 0.24, { s: n.s, f: n.f });
+        });
+        if (mode === 'practice') this.renderPractice();
+        else if (mode === 'play') this.renderPlay();
+      }, i * stepMs);
+      this.followAlongTimers.push(tid);
+    });
+  }
+
+  /**
+   * Steps forward/backward note-by-note using Left/Right Arrow keys.
+   */
+  stepFollowAlong(delta = 1) {
+    if (!this.followAlongSeq?.steps?.length) return false;
+    const nextIdx =
+      this.followAlongStepIdx < 0
+        ? (delta > 0 ? 0 : this.followAlongSeq.steps.length - 1)
+        : this.followAlongStepIdx + delta;
+    this.selectFollowAlongStep(nextIdx);
+    return true;
+  }
+
+  /**
+   * Schedules an interactive 3-Lane Arpeggio playback pass (with optional Up & back down + Loop).
+   */
+  scheduleThreeLanePass() {
+    if (!this.practicePlaying || this.practicePaused || !this.practiceItem || this.practiceItem.kind !== 'lanes') return;
+    const seq = buildThreeLaneTriadSequence(this.lanesChord.r, this.lanesChord.q, {
+      upAndDown: this.lanesUpAndDown
+    });
+    this.followAlongSeq = seq;
+    const bpm = Math.max(40, this.practiceItem.bpm || 60);
+    // Triplet / smooth eighth feel per note
+    const noteMs = Math.round((60 / bpm) * 1000 / 2);
+
+    seq.steps.forEach((step, idx) => {
+      const tid = setTimeout(() => {
+        if (!this.practicePlaying || this.practicePaused) return;
+        this.followAlongStepIdx = idx;
+        if (this.lanesClickOn && idx % 3 === 0 && this.playBandBackingBeat) {
+          this.playBandBackingBeat({
+            beatIdx: Math.floor(idx / 3) % 4,
+            beatsPerChord: 4,
+            groovePattern: 'drone',
+            chord: this.lanesChord,
+            playableVoicing: [],
+            bpm,
+            drumsEnabled: true
+          });
+        }
+        step.notes.forEach(n => {
+          if (this.playNote) this.playNote(n.midi, 0, Math.max(0.45, noteMs / 800), 0.25, { s: n.s, f: n.f });
+        });
+        this.renderPractice();
+      }, idx * noteMs);
+      this.practiceLickTimers.push(tid);
+    });
+
+    const endTid = setTimeout(() => {
+      if (!this.practicePlaying || this.practicePaused) return;
+      this.completedPracticeBpm = this.practiceItem.bpm;
+      if (this.practiceLickLoop) {
+        this.applyNextPracticeTempo();
+        const restTid = setTimeout(() => this.scheduleThreeLanePass(), Math.round(noteMs * 1.5));
+        this.practiceLickTimers.push(restTid);
+      } else {
+        this.stopPractice();
+      }
+    }, seq.steps.length * noteMs + 120);
+    this.practiceLickTimers.push(endTid);
   }
 
   stopPractice(skipRender = false) {
@@ -339,6 +480,9 @@ export class PersonalStudioController {
         this.stepPracticeChangeBeat();
       } else if (item.kind === 'lick') {
         this.schedulePracticeLickPass();
+        this.renderPractice();
+      } else if (item.kind === 'lanes') {
+        this.scheduleThreeLanePass();
         this.renderPractice();
       }
     };
@@ -391,6 +535,8 @@ export class PersonalStudioController {
       this.practicePlaying = true;
       if (item.kind === 'changes') {
         this.stepPracticeChangeBeat();
+      } else if (item.kind === 'lanes') {
+        this.scheduleThreeLanePass();
       } else {
         this.schedulePracticeLickPass();
       }
@@ -616,6 +762,14 @@ export class PersonalStudioController {
         model.transitions
       );
       const diagrams = gripDiagrams(model.voiceChain || []);
+      const changeSeq = buildChordChangeSequence(st.progression, model.voiceChain || [], item.barNumbers || null);
+      this.followAlongSeq = changeSeq;
+      const activeStepForChange =
+        this.followAlongStepIdx >= 0 && this.followAlongStepIdx < changeSeq.steps.length
+          ? this.followAlongStepIdx
+          : changeSeq.groups?.[st.activeChordIdx]?.stepIndices?.[0] ?? -1;
+      const cueLine = motionCue(model.transitions || [], st.progression[nextIdx]);
+
       visualBody = `
         <div class="score-sheet${item.barNumbers ? ' passage-score' : ''}" aria-label="Play a chord to hear the shape">
           ${st.progression.map((ch, idx) => `
@@ -632,31 +786,92 @@ export class PersonalStudioController {
           </div>
         </div>
         <div class="motion" id="practiceMotionCoach">
-          <strong>${motionCue(model.transitions || [],st.progression[nextIdx])}</strong>
+          <strong>${cueLine}</strong>
           <details><summary>Finger movement</summary><div>${breakdown.anchorsHtml} ${breakdown.guideToneHtml || ''}</div></details>
+        </div>
+        <div class="fa-shell">
+          <div class="fa-top-card">
+            <div class="fa-card-kicker">INTERACTIVE FOLLOW-ALONG TAB · TAP ANY NOTE OR STEP WITH ← →</div>
+            ${renderInteractiveSvgTab(changeSeq, activeStepForChange)}
+            <p class="fa-caption">${changeSeq.caption}</p>
+          </div>
+          <div class="fa-bottom-grid">
+            ${renderZoomedLaneFretboard(changeSeq, activeStepForChange)}
+            ${renderNowPlayingCard(changeSeq, activeStepForChange, `<strong>Next Move:</strong> ${escapeText(cueLine)}`)}
+          </div>
+        </div>
+      `;
+    } else if (item.kind === 'lanes') {
+      const songChords = [];
+      const seenChords = new Set();
+      for (const b of activeSong?.bars || []) {
+        const key = `${b.chord.r}:${b.chord.q}`;
+        if (!seenChords.has(key)) {
+          seenChords.add(key);
+          songChords.push({ r: b.chord.r, q: b.chord.q, label: chordLabel(b.chord) });
+        }
+      }
+      if (!seenChords.has('0:maj')) {
+        songChords.push({ r: 0, q: 'maj', label: 'C' });
+      }
+      const laneSeq = buildThreeLaneTriadSequence(this.lanesChord.r, this.lanesChord.q, {
+        upAndDown: this.lanesUpAndDown
+      });
+      this.followAlongSeq = laneSeq;
+      const activeIdx = this.followAlongStepIdx >= 0 && this.followAlongStepIdx < laneSeq.steps.length ? this.followAlongStepIdx : -1;
+
+      visualBody = `
+        <div class="fa-shell">
+          <div class="fa-top-card">
+            <div class="fa-lanes-bar">
+              <span class="fa-card-kicker" style="margin:0;">CHORD</span>
+              <div class="fa-chord-chips">
+                ${songChords
+                  .map(
+                    c => `<button type="button" class="fa-chord-chip ${
+                      c.r === this.lanesChord.r && c.q === this.lanesChord.q ? 'is-active' : ''
+                    }" data-lanes-chord="${c.r}:${c.q}">${escapeText(c.label)}</button>`
+                  )
+                  .join('')}
+              </div>
+              <button type="button" class="fa-pill-toggle ${this.practiceLickLoop ? 'is-on' : ''}" id="lanesLoopToggle">Loop</button>
+              <button type="button" class="fa-pill-toggle ${this.lanesClickOn ? 'is-on' : ''}" id="lanesClickToggle">${this.lanesClickOn ? '✓ ' : ''}Click</button>
+              <button type="button" class="fa-pill-toggle ${this.lanesUpAndDown ? 'is-on' : ''}" id="lanesUpDownToggle">Up &amp; back down</button>
+            </div>
+            ${renderInteractiveSvgTab(laneSeq, activeIdx)}
+            <p class="fa-caption">${laneSeq.caption}</p>
+          </div>
+          <div class="fa-bottom-grid">
+            ${renderZoomedLaneFretboard(laneSeq, activeIdx)}
+            ${renderNowPlayingCard(
+              laneSeq,
+              activeIdx,
+              '<strong>3-Lane Shortcut:</strong> Stop thinking of 6 strings — learn one 3-note shape and repeat it on <em>Lane 1 (E–A)</em>, <em>Lane 2 (D–G)</em>, and <em>Fast lane (B–e)</em>.'
+            )}
+          </div>
         </div>
       `;
     } else if (item.kind === 'lick' && item.lick) {
       const lick = item.lick;
+      const lickSeq = buildLickSequence(lick);
+      this.followAlongSeq = lickSeq;
+      const activeIdx =
+        this.practiceLickStepIdx >= 0
+          ? this.practiceLickStepIdx
+          : this.followAlongStepIdx >= 0 && this.followAlongStepIdx < (lickSeq?.steps?.length || 0)
+          ? this.followAlongStepIdx
+          : -1;
       visualBody = `
-        <pre class="tab-ascii" style="margin:0;">${lick.tab}</pre>
-        <div class="song-step-strip">
-          ${lick.notes
-            .map((n, idx) => {
-              const noteName = NOTES[(STRING_MIDI[n.s] + n.f) % 12];
-              return `
-                <button type="button" class="song-step-card ${idx === this.practiceLickStepIdx ? 'playing' : ''}" data-practice-lick-step="${idx}">
-                  <div class="song-step-top"><span>#${idx + 1} · ${n.pick || '↓'}</span><span class="song-step-role">${n.role}</span></div>
-                  <div class="song-step-main">${STRING_NAMES[n.s]} Fr ${n.f} (${noteName})</div>
-                  <div class="song-step-sub">${n.tech || ''}</div>
-                </button>
-              `;
-            })
-            .join('')}
-        </div>
-        <div class="practice-coach-box">
-          <div class="practice-coach-headline">Finger Plan: <strong>${lick.practice.title}</strong></div>
-          <div class="practice-coach-body">${lick.practice.steps}</div>
+        <div class="fa-shell">
+          <div class="fa-top-card">
+            <div class="fa-card-kicker">INTERACTIVE PHRASE TAB · TAP ANY NOTE OR STEP WITH ← →</div>
+            ${renderInteractiveSvgTab(lickSeq, activeIdx)}
+            <p class="fa-caption">${lickSeq?.caption || ''}</p>
+          </div>
+          <div class="fa-bottom-grid">
+            ${renderZoomedLaneFretboard(lickSeq, activeIdx)}
+            ${renderNowPlayingCard(lickSeq, activeIdx, `<strong>${escapeText(lick.practice.title)}:</strong> ${escapeText(lick.practice.steps)}`)}
+          </div>
         </div>
       `;
     }
@@ -679,6 +894,7 @@ export class PersonalStudioController {
                 (u, i) => `<button type="button" class="${(u.id === item.id || (u.kind === 'changes' && item.barNumbers)) ? 'active-preset' : ''}" data-start-practice-unlock="${i}">${u.kind === 'changes' ? 'Chord Changes' : 'Lick Phrase'}</button>`
               )
               .join('')}
+            <button type="button" class="${item.kind === 'lanes' ? 'active-preset' : ''}" id="openThreeLanesBtn">3-Lane Arpeggios</button>
             <button type="button" data-open-library="${item.kind === 'lick' ? 'licks' : 'songs'}">Change ${item.kind === 'lick' ? 'phrase' : 'song'}</button>
             ${item.kind === 'changes' ? `<button type="button" id="practiceNeckBtn" aria-pressed="${this.practiceShowNeck}">${this.practiceShowNeck ? 'Hide neck' : 'Full neck'}</button>` : ''}
           </div>
@@ -861,32 +1077,45 @@ export class PersonalStudioController {
 
       <!-- Quiet On-Demand Layer Toggles (Keep Stage Calm Until You Want More!) -->
       <div class="play-layer-toggles">
-        <button type="button" data-play-toggle="neck" class="${this.playShowNeck ? 'active-toggle' : ''}">${this.playShowNeck ? 'Hide neck' : 'Full neck'}</button>
-        <button type="button" data-play-toggle="tab" class="${this.playShowTab ? 'active-toggle' : ''}">TAB &amp; Beat Stepper</button>
+        <button type="button" data-play-toggle="tab" class="${this.playShowTab ? 'active-toggle' : ''}">${this.playShowTab ? 'Hide Follow-Along' : 'Follow-Along TAB & Neck'}</button>
+        <button type="button" data-play-toggle="neck" class="${this.playShowNeck ? 'active-toggle' : ''}">${this.playShowNeck ? 'Hide full neck' : 'Full 15-fret neck'}</button>
         <button type="button" data-play-toggle="import" class="${this.playShowImport ? 'active-toggle' : ''}">Import .gp / MP3</button>
         <button type="button" data-play-toggle="mirror" class="${this.playShowMirror ? 'active-toggle' : ''}">Style Mirror</button>
         <details class="tone-note"><summary>Sound setup</summary>${escapeText(song.sparkToneTip || '')}</details>
       </div>
 
       ${
-        this.playShowTab
-          ? `<div class="tab-sheet-card">
-              ${tabText ? `<pre class="tab-ascii" style="margin-bottom:12px;">${tabText}</pre>` : ''}
-              <div class="song-step-strip">
-                ${barEvents
-                  .map((ev, evIdx) => {
-                    const first = ev.notes?.[0];
-                    const info = first ? analyzeNoteAgainstChord(first.midi, activeBar.chord) : { role: '·', noteName: '', category: 'fifth' };
-                    const fretsLabel = (ev.notes || []).map(n => `${STRING_NAMES[n.s]} f${n.f}`).join(' + ');
-                    return `<button type="button" class="song-step-card cat-${info.category} ${evIdx === this.songWorkbench.activeEventIdx ? 'playing' : ''}" data-play-step-idx="${evIdx}">
-                      <div class="song-step-top"><span>Beat ${(ev.beat + 1).toFixed(ev.beat % 1 === 0 ? 0 : 1)}</span><span class="song-step-role">${(ev.notes?.length || 0) > 1 ? 'Chord' : info.role}</span></div>
-                      <div class="song-step-main">${(ev.notes?.length || 0) > 1 ? `${activeBar.chord.symbol} Grip` : `${info.noteName} (${fretsLabel})`}</div>
-                      <div class="song-step-sub">${fretsLabel}</div>
-                    </button>`;
-                  })
-                  .join('')}
-              </div>
-            </div>`
+        this.playShowTab && song.kind !== 'audio'
+          ? (() => {
+              const playSeq = buildSongSectionSequence(
+                song,
+                this.songWorkbench.loopStartBar,
+                this.songWorkbench.loopEndBar
+              );
+              this.followAlongSeq = playSeq;
+              const liveIdx = playSeq?.steps?.findIndex(
+                s => s.barIdx === activeBarIdx && s.evIdx === this.songWorkbench.activeEventIdx
+              );
+              const activePlayStep =
+                liveIdx !== undefined && liveIdx >= 0
+                  ? liveIdx
+                  : this.followAlongStepIdx >= 0 && this.followAlongStepIdx < (playSeq?.steps?.length || 0)
+                  ? this.followAlongStepIdx
+                  : -1;
+              return `
+                <div class="fa-shell">
+                  <div class="fa-top-card">
+                    <div class="fa-card-kicker">FOLLOW-ALONG TAB · BARS ${this.songWorkbench.loopStartBar + 1}–${Math.min(this.songWorkbench.loopEndBar, this.songWorkbench.loopStartBar + 3) + 1}</div>
+                    ${renderInteractiveSvgTab(playSeq, activePlayStep)}
+                    <p class="fa-caption">${playSeq?.caption || ''}</p>
+                  </div>
+                  <div class="fa-bottom-grid">
+                    ${renderZoomedLaneFretboard(playSeq, activePlayStep)}
+                    ${renderNowPlayingCard(playSeq, activePlayStep)}
+                  </div>
+                </div>
+              `;
+            })()
           : ''
       }
 
@@ -1217,6 +1446,64 @@ export class PersonalStudioController {
         return;
       }
 
+      if (target.closest('#openThreeLanesBtn')) {
+        const song = this.getActiveSong();
+        const firstBar = song?.bars?.[0]?.chord || { r: 0, q: 'maj' };
+        this.lanesChord = { r: firstBar.r, q: firstBar.q };
+        this.followAlongStepIdx = -1;
+        this.practiceShowNeck = false;
+        this.loadPracticeItem({
+          id: `skill:lanes:${firstBar.r}:${firstBar.q}`,
+          kind: 'lanes',
+          title: `${chordLabel(firstBar)} · Three 2-String Lanes`,
+          subtitle: 'Lane 1 (E–A) · Lane 2 (D–G) · Fast lane (B–e)',
+          startBpm: 55,
+          targetBpm: 90,
+          beatsPerBar: 4
+        });
+        this.onModeChange?.('practice');
+        this.renderPractice();
+        return;
+      }
+      const laneChordBtn = target.closest('[data-lanes-chord]');
+      if (laneChordBtn) {
+        const [rStr, q] = laneChordBtn.dataset.lanesChord.split(':');
+        this.lanesChord = { r: Number(rStr) || 0, q: q || 'maj' };
+        this.followAlongStepIdx = -1;
+        if (this.practiceItem?.kind === 'lanes') {
+          this.practiceItem.title = `${chordLabel(this.lanesChord)} · Three 2-String Lanes`;
+          this.practiceItem.id = `skill:lanes:${this.lanesChord.r}:${this.lanesChord.q}`;
+        }
+        this.renderPractice();
+        return;
+      }
+      if (target.closest('#lanesLoopToggle')) {
+        this.practiceLickLoop = !this.practiceLickLoop;
+        this.renderPractice();
+        return;
+      }
+      if (target.closest('#lanesClickToggle')) {
+        this.lanesClickOn = !this.lanesClickOn;
+        this.renderPractice();
+        return;
+      }
+      if (target.closest('#lanesUpDownToggle')) {
+        this.lanesUpAndDown = !this.lanesUpAndDown;
+        this.followAlongStepIdx = -1;
+        this.renderPractice();
+        return;
+      }
+      const faStep = target.closest('[data-fa-step]');
+      if (faStep) {
+        this.selectFollowAlongStep(Number(faStep.dataset.faStep), 'practice');
+        return;
+      }
+      const faGroup = target.closest('[data-fa-play-group]');
+      if (faGroup) {
+        this.playFollowAlongGroup(Number(faGroup.dataset.faPlayGroup), 'practice');
+        return;
+      }
+
       const chordBtn = target.closest('[data-practice-chord]');
       if (chordBtn && this.practiceItem?.kind === 'changes') {
         if (this.ensureAudioReady) this.ensureAudioReady();
@@ -1302,6 +1589,17 @@ export class PersonalStudioController {
         this.stopPractice();
         this.songWorkbench.selectSong(playBack.dataset.openPlaySong);
         if (this.onModeChange) this.onModeChange('play');
+        return;
+      }
+
+      const playFaStep = target.closest('[data-fa-step]');
+      if (playFaStep) {
+        this.selectFollowAlongStep(Number(playFaStep.dataset.faStep), 'play');
+        return;
+      }
+      const playFaGroup = target.closest('[data-fa-play-group]');
+      if (playFaGroup) {
+        this.playFollowAlongGroup(Number(playFaGroup.dataset.faPlayGroup), 'play');
         return;
       }
 
@@ -1479,6 +1777,17 @@ export class PersonalStudioController {
           ev.notes.forEach((n, i) => this.playNote(n.midi, i * 0.035, 1.8, 0.25, { s: n.s, f: n.f, fromClick: true }));
           if (this.onRenderFretboard) this.onRenderFretboard();
         }
+        return;
+      }
+
+      const playFaStep = target.closest('[data-fa-step]');
+      if (playFaStep) {
+        this.selectFollowAlongStep(Number(playFaStep.dataset.faStep), 'play');
+        return;
+      }
+      const playFaGroup = target.closest('[data-fa-play-group]');
+      if (playFaGroup) {
+        this.playFollowAlongGroup(Number(playFaGroup.dataset.faPlayGroup), 'play');
         return;
       }
 
