@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hold the A — Guitar Mastery Studio</title>
+<style>
+:root{--ink:#121418;--soft:#575e68;--line:#cdd1d6;--signal:#1848ef;--paper:#fafbfc;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.35 'Helvetica Neue',Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+button,select{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0;min-height:46px;border-radius:0}
+button:hover,select:hover{color:var(--signal)}button:focus-visible,select:focus-visible{outline:3px solid #6283ff;outline-offset:3px}button:disabled{cursor:default}
+[hidden]{display:none!important}
+.wrap{width:min(89%,1320px);margin-inline:auto}
+header,.brand,nav,.line,.action,.adjust,.right,.speaker,footer .wrap{display:flex;align-items:center}
+header,.line,footer .wrap{justify-content:space-between}
+header{height:86px;border-bottom:1px solid var(--line)}
+.brand{gap:13px;font-size:20px;letter-spacing:-.048em;font-weight:700}
+.brand svg{width:34px;height:34px}
+nav{height:100%;gap:32px;font-weight:550}
+nav button{height:100%;color:var(--soft);position:relative}
+nav [aria-pressed=true]{color:var(--ink)}
+nav [aria-pressed=true]::after{content:"";position:absolute;height:3px;bottom:-1px;left:0;right:0;background:var(--ink)}
+#help{margin-left:12px}
+main{display:flex;flex-direction:column;justify-content:space-evenly;min-height:calc(100svh - 86px - 96px);gap:22px;padding:clamp(20px,4vh,62px) 0}
+h1,h2,p{margin:0}
+h1{font-size:clamp(38px,5vw,78px);letter-spacing:-.065em;font-weight:550;line-height:1.05}
+.strap{align-items:flex-end;gap:20px}
+#intro,.tuning,small,.help-text{color:var(--soft)}
+#intro{font-size:clamp(16px,1.45vw,21px);margin-top:10px;letter-spacing:-.015em}
+.tuning{font:15px/1.7 var(--mono);white-space:nowrap;text-align:right}
+.score{position:relative}
+#cue{font:600 clamp(19px,2.1vw,30px)/1.2 'Helvetica Neue',Arial,sans-serif;letter-spacing:-.045em;color:var(--signal);min-height:1.4em}
+#bar{font:15px/1.3 var(--mono);letter-spacing:0;color:var(--soft)}
+.spread{position:relative;display:grid;grid-template-columns:1fr 1fr;border-block:2px solid var(--ink);margin:12px 0 0}
+.measure{min-width:0;padding:clamp(16px,3.3vh,44px) 3vw 14px 0;display:flex;flex-direction:column;justify-content:space-between;gap:18px;position:relative}
+.measure+ .measure{padding-left:3vw;padding-right:0;border-left:1px solid var(--line)}
+.name{font-weight:650;font-size:clamp(100px,min(12.2vw,22vh),200px);letter-spacing:-.083em;line-height:1;min-height:0}
+.head{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:clamp(118px,min(14vw,25vh),220px)}
+.measure.current .name{color:var(--signal)}
+.measure.current::before{content:'';position:absolute;top:-3px;height:4px;background:var(--signal);width:100%;left:0}
+.diagram{width:63%;max-width:370px}
+.diagram svg{display:block;overflow:visible;width:100%;height:auto}
+.name:enabled:hover{text-decoration:underline;text-decoration-thickness:.045em;text-underline-offset:.08em}
+.no-guide .head{justify-content:center}
+.no-guide .name{font-size:clamp(118px,min(14vw,25vh),220px)}
+.beats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.beats b{font:500 16px/1 var(--mono);color:var(--soft);border-top:2px solid var(--line);padding-top:10px}
+.beats b:first-child{border-color:var(--ink);color:var(--ink)}
+.beats .on,.beats b:first-child.on{color:var(--signal);font-weight:800;border-color:var(--signal);box-shadow:0 -4px var(--signal)}
+#tip{font-size:clamp(18px,1.8vw,28px);font-weight:500;letter-spacing:-.035em;line-height:1.3}
+.advice{gap:16px;min-height:50px}
+#hint{color:var(--signal);font-weight:600;white-space:nowrap}
+#status{color:var(--signal);font-weight:500}
+footer{background:var(--ink);color:#fff;position:sticky;bottom:0;z-index:1}
+footer .wrap{min-height:96px;gap:24px}
+.action,.adjust,.right{gap:16px}
+footer button:hover,footer select:hover{color:#b2c3ff}
+#start{background:#2952f7;display:flex;justify-content:center;align-items:center;width:186px;gap:12px;font-weight:600;height:54px;color:white}
+#start:hover{background:#133ee5}
+#start::before{content:'';border:8px solid transparent;border-left:13px solid white;width:0;margin-right:-7px}
+.playing #start::before{border:0;border-inline:5px solid white;width:5px;height:16px;margin:0}
+#reset,#minus,#plus{width:46px;display:grid;place-items:center}
+#plus,#minus{font:300 28px/1 Arial}
+#tempo{display:flex;gap:6px;font-weight:600;font-size:26px;align-items:baseline;justify-content:center;min-width:106px;font-variant-numeric:tabular-nums}
+#tempo small{font:13px var(--mono);color:#c0c5ce}
+.right{justify-content:flex-end}
+select{appearance:none;min-width:124px;background:transparent;color:white;font-size:16px}
+option{color:black;background:white}
+.speaker{gap:10px;position:relative}
+.speaker::after{content:'';border:solid currentColor;border-width:0 1.5px 1.5px 0;width:7px;height:7px;transform:rotate(45deg);pointer-events:none;position:absolute;right:0;top:17px}
+dialog{width:min(510px,94vw);padding:30px;border:0;background:var(--paper);color:var(--ink);max-height:90svh}
+dialog::backdrop{background:#090d1880}
+dialog h2{letter-spacing:-.04em}dialog p{margin:16px 0}dialog .line{border-bottom:1px solid var(--line);gap:16px}
+dialog button{font-weight:600;color:var(--signal)}
+kbd{font:15px var(--mono);min-width:22px;display:inline-block}
+@media(max-width:860px){.wrap{width:92%}nav{gap:18px}.brand{font-size:17px}#help{margin-left:0}.tuning{display:none}.measure{padding-right:2vw}.measure+.measure{padding-left:2vw}.action,.adjust,.right{gap:6px}footer .wrap{gap:8px}#start{width:155px}.speaker svg{display:none}.name{font-size:11vw}}
+@media(max-width:680px){
+body{font-size:16px}.brand span{display:none}header{height:60px}.brand svg{width:28px}
+main{min-height:calc(100svh - 60px - 116px);gap:12px;padding:18px 0}
+#intro{min-height:42px;margin-top:5px}#bar{font-size:12px}
+.head{flex-direction:column;justify-content:space-evenly;height:clamp(180px,30svh,300px);gap:0}.measure{gap:12px;padding-block:12px}
+.diagram{width:98%}.name{font-size:clamp(56px,10svh,102px)}.no-guide .name{font-size:22vw}
+.beats b{font-size:14px;padding-top:7px}.advice{display:block;min-height:70px}#tip{font-size:18px}#hint{min-height:38px}
+footer .wrap{display:grid;grid-template-columns:minmax(108px,1fr) minmax(160px,1.35fr);grid-template-rows:48px 46px;padding:10px 0;gap:2px 6px;min-height:116px}
+.action{display:contents}#start{width:auto;height:46px}.adjust{grid-area:1/2;justify-content:flex-end;gap:0}#tempo{min-width:84px;font-size:22px}
+#reset{grid-area:2/1;display:flex;width:auto;gap:8px;font-size:15px}#reset:after{content:"Restart"}.right{grid-area:2/2}.speaker svg{display:block}select{min-width:122px}
+}
+@media(max-height:540px){header{height:50px}main{padding:12px 0;min-height:0;gap:10px}#intro{display:none}h1{font-size:30px}footer .wrap{min-height:64px}.measure{padding-block:8px}.head{min-height:70px}.diagram{max-width:202px}}
+</style>
+</head>
+<body>
+<header class="wrap">
+<div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M1 29 11 3h5L6 29zm8 0L19 3h5L14 29zm8 0L27 3h5L22 29z" fill="currentColor"/></svg><span>Guitar Mastery Studio</span></div>
+<nav aria-label="Session"><button id="practice" aria-pressed="true">Practice</button><button id="play" aria-pressed="false">Play</button><button id="help" aria-label="How to play and shortcuts">Help</button></nav>
+</header>
+<main class="wrap">
+<div class="line strap"><div><h1>Hold the A</h1><p id="intro"></p></div><div class="tuning">D &nbsp;G &nbsp;B &nbsp; / &nbsp; 4/4</div></div>
+<section class="score" aria-label="Two-bar score">
+<div class="line" id="cue"><span id="phase" role="status"></span><span id="bar"></span></div>
+<div class="spread">
+<div class="measure"><div class="head"><button class="name" id="hearA" aria-label="Hear A major">A</button><div class="diagram" id="shapeA"></div></div>
+<div class="beats" aria-hidden="true"><b>1</b><b>2</b><b>3</b><b>4</b></div></div>
+<div class="measure"><div class="head"><button class="name" id="hearD" aria-label="Hear D major">D</button><div class="diagram" id="shapeD"></div></div>
+<div class="beats" aria-hidden="true"><b>1</b><b>2</b><b>3</b><b>4</b></div></div>
+</div>
+</section>
+<div><div class="line advice"><p id="tip"></p><button id="hint" hidden>Show grips · H</button></div>
+<p id="status" role="status"></p></div>
+</main>
+<footer>
+<div class="wrap">
+<div class="action"><button id="start">Count me in</button><button id="reset" title="Restart from the count-in" aria-label="Restart"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 4v6h6M3 10a9 9 0 1 1 1.8 8"/></svg></button></div>
+<div class="adjust"><button id="minus" aria-label="Five BPM slower">−</button><span id="tempo"></span><button id="plus" aria-label="Five BPM faster">+</button></div>
+<div class="right"><label class="speaker"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M2 7h4l5-4v14l-5-4H2zM14 7q3 3 0 6M16 4q6 6 0 12"/></svg>
+<select id="sound" aria-label="Sound"><option value="cue">Click + pickup</option><option value="click">No pickup</option><option value="silent">Visual only</option></select></label></div>
+</div>
+</footer>
+<dialog id="guide" aria-labelledby="guide-title"><div class="line"><h2 id="guide-title">Play the change</h2><button id="close">Close</button></div>
+<p>Play only strings 4, 3 and 2 in standard tuning. Read each neck from the nut on the left. Numbers show frets. An open circle means let the string ring open.</p>
+<p>Start with A. Keep the G string at fret 2 for both shapes. For D, release the D string and move your B string finger up one fret.</p>
+<p>Tap either chord name to hear it before starting. In Practice, listen for two bars, then echo for two. The extra click just before your turn is the pickup.</p>
+<p>In Play, the example drops out. Keep strumming on beat one. Bring the grips back for eight beats whenever you need them.</p>
+<div class="line"><kbd>P</kbd> Start or pause for a fresh count-in</div>
+<div class="line"><kbd>M</kbd> Switch modes on the next A</div>
+<div class="line"><kbd>H</kbd> Show or hide grips in Play</div>
+<div class="line"><kbd>Esc</kbd> Stop and reset</div>
+<p class="help-text">A pedal mapped to a shortcut works too. The exercise uses local sound and never records you.</p>
+</dialog>
+<script>
+
+'use strict';
+const $=id=>document.getElementById(id);
+const shapes=[[2,2,2],[0,2,3]], names=['A','D'];
+let ctx,bus,frame,run=false,paused=false,play=false,bpm=60,modeNext=false;
+let nextTime,scheduled,visible,events=[],offset=0,queued=60,launch=0;
+let hintBeats=0;
+function grip(frets){
+  const strings=['D','G','B'];
+  const lines=frets.map((f,j)=>{
+    const y=121-42*j,x=f===0?54:74+(f-.5)*58;
+    return `<path d="M74 ${y}H306" stroke="#575e68" stroke-width="${2.2-j*.45}"/>
+    <text x="12" y="${y+6}" font-size="17" fill="#575e68">${strings[j]}</text>
+    <circle cx="${x}" cy="${y}" r="16" fill="${!f?'#fafbfc':j===1?'#1848ef':'#121418'}" stroke="${!f?'#121418':'none'}" stroke-width="2"/>
+    <text x="${x}" y="${y+7}" text-anchor="middle" fill="${f?'white':'#121418'}" font-weight="600" font-size="20">${f}</text>`;
+  });
+  return `<svg viewBox="0 0 312 154" role="img" aria-label="D, G, B strings at frets ${frets.join(', ')}">
+  <path d="M74 17V141" stroke="#15181b" stroke-width="5"/>
+  <path d="M132 17V141M190 17V141M248 17V141M306 17V141" stroke="#939aa6" stroke-width="1.3"/>
+  ${lines.join('')}</svg>`;
+}
+$('guide').addEventListener('close',()=>$('help').focus());
+$('help').onclick=()=>$('guide').showModal();
+$('close').onclick=()=>$('guide').close();
+const measures=document.querySelectorAll('.measure');
+function draw(i){
+  const count=i<0, d=!count && i%8>=4, demo=!play && i>=0 && i<8;
+  const phase=!run?(paused?'Paused':'Ready'):count?'Count in':demo?($('sound').value==='silent'?'Watch':'Listen'):'Your turn';
+  if($('phase').textContent!==phase)$('phase').textContent=phase;
+  $('bar').textContent=count?(run?'Beat '+(i+5)+' of 4':'2 bars'):(play?'Bar ':demo?'Example  ·  ':'Echo  ·  ')+(d?2:1)+' / 2';
+  const guided=!play || hintBeats>0;
+  document.body.classList.toggle('playing',run);
+  document.body.classList.toggle('no-guide',!guided);
+  measures.forEach((m,k)=>{
+    m.classList.toggle('current',Number(d)===k);
+    const diagram=$('shape'+names[k]);
+    diagram.hidden=!guided;
+    if(!guided)diagram.replaceChildren();
+    else if(!diagram.childElementCount)diagram.innerHTML=grip(shapes[k]);
+  });
+  document.querySelectorAll('.beats b').forEach((b,j)=>b.classList.toggle('on',(run||paused)&&j===(i<0?i+4:i%8)));
+  $('intro').textContent=play?'Let each chord ring for four beats.':($('sound').value==='silent'?'Watch':'Listen')+' for two bars. Then play them back.';
+  $('tip').textContent=!guided?'Strum on one. Keep the A ringing.':d?'Back to A. Put all three strings on fret 2.':'Keep the G string at fret 2. For D, open the D string and move B up one fret.';
+  $('hint').hidden=!play;
+  $('hint').textContent=hintBeats?'Hide grips · H':'Show grips · H';
+  $('practice').setAttribute('aria-pressed',!play);
+  $('play').setAttribute('aria-pressed',play);
+  $('start').textContent=run?'Pause':paused?'Rejoin':'Count me in';
+  $('tempo').innerHTML=bpm+'<small>BPM</small>';
+  $('status').textContent=[modeNext?'Next A starts '+(play?'Practice':'Play')+'.':'',queued!==bpm?'Next beat · '+queued+' BPM':''].filter(Boolean).join(' ');
+  $('hearA').disabled=$('hearD').disabled=run||$('sound').value==='silent';
+}
+async function prepare(){
+  if($('sound').value!=='silent'){
+    ctx??=new AudioContext();
+    await ctx.resume();
+    if(ctx.state!=='running')throw Error();
+    bus?.disconnect();
+    bus=ctx.createGain();bus.connect(ctx.destination);
+  }
+}
+function tone(t,hz,len,level){
+  const osc=ctx.createOscillator(),g=ctx.createGain();
+  osc.frequency.value=hz;osc.connect(g).connect(bus);
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(level,t+.004);
+  g.gain.exponentialRampToValueAtTime(.00001,t+len);
+  osc.start(t);osc.stop(t+len+.01);
+}
+// Slightly staggered string attacks with faster decay on upper partials.
+function chord(k,t,len){
+  shapes[k].forEach((f,j)=>{
+    const hz=440*2**(([50,55,59][j]+f-69)/12);
+    [1,.42,.17,.09].forEach((v,h)=>tone(t+.018*j,hz*(h+1),len/(1+h*.55),.125*v));
+  });
+}
+function clock(){return $('sound').value==='silent'?performance.now()/1000:ctx.currentTime}
+function tick(){
+  const t=clock();
+  if(nextTime<t-.12){stop(true);$('status').textContent='Timing interrupted. Count in again.';return}
+  if(nextTime<=t+.09){
+    let i=scheduled;
+    const swap=modeNext&&(i===0||i===8);
+    if(swap)i=0;
+    const p=swap?!play:play,step=60/queued;
+    events.push({time:nextTime,i,p,speed:queued,swap});
+    if($('sound').value!=='silent'){
+      tone(nextTime,i%4===0?1180:760,.065,.11);
+      if(!p&&(i===0||i===4))chord(i===4?1:0,nextTime,Math.min(step*3.65,3.8));
+      if(!p&&i===7&&$('sound').value==='cue')tone(nextTime+step/2,760,.065,.11);
+    }
+    nextTime+=step;
+    scheduled=i===-1?offset:(i+1)%(p?8:16);
+  }
+  while(events.length&&events[0].time<=t){
+    const e=events.shift();
+    visible=e.i;play=e.p;bpm=e.speed;
+    if(e.swap){modeNext=false;hintBeats=0}
+    else if(play&&visible>=0&&hintBeats>0)hintBeats--;
+    draw(visible);
+  }
+  frame=requestAnimationFrame(tick);
+}
+function stop(hold){
+  launch++;cancelAnimationFrame(frame);bus?.disconnect();run=false;paused=hold;
+  modeNext=false;bpm=queued;events=[];
+  if(!hold){visible=-4;hintBeats=0;offset=0}
+  draw(visible);
+}
+async function start(){
+  const token=++launch;
+  try{await prepare()}catch{ $('status').textContent='Audio unavailable. Choose Visual only to continue.';return}
+  if(token!==launch)return;
+  offset=paused?(visible>=0?Math.floor(visible/8)*8:(offset||0)):0;
+  run=true;paused=false;scheduled=visible=-4;nextTime=clock()+.07;
+  draw(-4);document.querySelectorAll('.beats b').forEach(b=>b.classList.remove('on'));tick();
+}
+function toggle(){if(run)stop(true);else start()}
+function setMode(p){
+  if(run){
+    if(events.some(e=>e.swap))return;
+    modeNext=p!==play;
+  }else if(p!==play){play=p;paused=false;visible=-4;hintBeats=0}
+  draw(visible);
+}
+$('practice').onclick=()=>setMode(false);$('play').onclick=()=>setMode(true);
+$('hint').onclick=()=>{hintBeats=hintBeats?0:8;draw(visible)};
+$('start').onclick=toggle;
+$('reset').onclick=()=>{stop(false);start()};
+$('sound').onchange=()=>{const was=run;stop(run||paused);if(was)$('status').textContent='Sound changed. Count in again.'};
+for(const [id,delta] of [['minus',-5],['plus',5]])$(id).onclick=()=>{
+  queued=Math.max(40,Math.min(120,queued+delta));if(!run)bpm=queued;draw(visible);
+};
+names.forEach((n,k)=>$('hear'+n).onclick=async()=>{
+  const token=++launch;
+  try{await prepare();if(token===launch)chord(k,ctx.currentTime+.03,3)}
+  catch{$('status').textContent='Audio unavailable.'}
+});
+document.addEventListener('keydown',e=>{
+  if($('guide').open||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.target.tagName==='SELECT'&&e.code==='Space')return;
+  if(e.key==='Escape')stop(false);
+  else if(e.code==='KeyH'&&play)$('hint').click();
+  else if(e.code==='KeyM')setMode(modeNext?play:!play);
+  else if(e.code==='KeyP'||(e.code==='Space'&&e.target===document.body))toggle();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop(run||paused)});
+stop(false);
+</script>
+</html>

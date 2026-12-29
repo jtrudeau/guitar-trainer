@@ -1,0 +1,84 @@
+[[entry]]
+id = 1
+type = "story"
+title = "Trust the tempo of a practice pass"
+description = "Practice captures the tempo actually completed. Play shows the applied speed and a visible count-in with the neck hidden."
+verify = "Observe the change from 63 to 88 BPM, check the saved pass, then watch the count-in at 95% of 88."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = ["_bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md"]
+after = []
+hitl = false
+risk = "high"
+priority = "P0"
+references = ["UX audit — _bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md, State and edge coverage and remediation item 1"]
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Play a local recording through one transport"
+description = "Local tracks follow one playback position from import through practice. Errors leave a visible recovery path."
+verify = "Import a local WAV, run with count-in off and on, pause, seek, change speed and recover from a bad file."
+covers = ["REQ-06", "REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-11"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = ["_bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md"]
+after = []
+hitl = false
+risk = "high"
+priority = "P0"
+references = ["UX audit — _bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md, State and edge coverage and remediation item 2"]
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Return to the exact change"
+description = "Carry the playing position and mix through a focused D–G–B practice detour. Use the working transport for re-entry."
+verify = "Leave bar 7 at 95% with the guide off and return to the same place after practicing bars 7–8."
+covers = ["REQ-12", "REQ-13", "REQ-14", "REQ-15"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = ["_bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md"]
+after = [1, 2]
+hitl = false
+risk = "medium"
+priority = "P1"
+references = ["UX audit — _bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md, Usability and task clarity and remediation item 3"]
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Show progress for the passage actually played"
+description = "Use the returned passage identity and completed tempo to report progress. Keep whole-song credit separate from an isolated loop."
+verify = "Log the first section, retry slower, reload, then compare the other section and full song."
+covers = ["REQ-16", "REQ-17", "REQ-18", "REQ-19"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = ["_bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md"]
+after = [3]
+hitl = false
+risk = "high"
+priority = "P1"
+references = ["UX audit — _bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md, Usability and task clarity and remediation item 4"]
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Play from lap distance without scrolling"
+description = "Use the verified time, passage and progress cues in a compact music stand. Keep song choice and deeper setup in Library & Lab."
+verify = "Check both laptop and tablet through 125% lap zoom, then verify phone navigation and keyboard dismissal."
+covers = ["REQ-20", "REQ-21", "REQ-22", "REQ-23", "REQ-24", "REQ-25", "REQ-26"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2"]
+context = ["_bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md"]
+after = [4]
+hitl = false
+risk = "medium"
+priority = "P1"
+references = ["UX audit — _bmad-output/ux-audit-guitar-mastery-studio/ux-audit-guitar-mastery-studio.md, Responsive and consistency and remediation item 5"]
+refine = true

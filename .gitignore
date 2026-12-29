@@ -5,3 +5,5 @@ dist/
 .env
 .env.*
 /generated-artifacts/
+_bmad-output/**/*.png
+_bmad-output/**/*.wav

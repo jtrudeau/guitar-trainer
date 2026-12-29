@@ -1009,6 +1009,7 @@
     }
   </style>
   <link href="./src/styles/workbench.css" rel="stylesheet">
+  <link href="./src/styles/score.css" rel="stylesheet">
 </head>
 <body>
 <div class="studio">
@@ -1022,29 +1023,28 @@
         <span class="layout-badge">Harmony, in your hands.</span>
         <span class="dock-scroll-hint">Scroll dock for all controls ↕</span>
       </div>
-      <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-        <nav class="stage-tabs">
-          <button class="stage-tab active" data-stage="foundation">
-            <span class="step-num">01</span>Fretboard &amp; Intervals
-          </button>
-          <button class="stage-tab" data-stage="triads">
-            <span class="step-num">02</span>Triads &amp; 7th Voicings
-          </button>
-          <button class="stage-tab" data-stage="caged">
-            <span class="step-num">03</span>CAGED &amp; Scales
-          </button>
-          <button class="stage-tab" data-stage="voiceleading">
-            <span class="step-num">04</span>Voice Leading Studio
-          </button>
-          <button class="stage-tab" data-stage="licks">
-            <span class="step-num">05</span>Licks &amp; Style Book
-          </button>
+      <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+        <nav class="stage-tabs" aria-label="Studio modes">
+          <button class="stage-tab active" data-app-mode="path">My Path</button>
+          <button class="stage-tab" data-app-mode="practice">Practice</button>
+          <button class="stage-tab" data-app-mode="play">Play</button>
         </nav>
-        <button id="toggleSidebarBtn" aria-controls="librarySidebar" aria-expanded="true" title="Show or hide the left Curriculum & Style Library sidebar">📚 Library</button>
+        <button type="button" id="openLibraryModalBtn" class="library-drawer-trigger" title="Browse all Songs, 14 Licks, 12 Fretboard Lab lessons, and 20-Min Workout">Library &amp; Lab</button>
+        <div class="speaker-bar" id="speakerBar" title="Speaker output volume, live signal meter, and quick sound test">
+          <button type="button" id="speakerMuteBtn" class="speaker-btn" aria-label="Mute or unmute speaker audio">🔊</button>
+          <input type="range" id="masterVolSlider" min="0" max="100" value="85" aria-label="Speaker volume" />
+          <span class="speaker-out-meter" title="Live speaker output signal"><span id="speakerOutMeterFill"></span></span>
+          <select id="instrumentSound" aria-label="Guitar and backing sound" title="Compare recorded instruments with the original synthesizer. Local songs keep their own sound.">
+            <option value="recorded" disabled selected>Loading…</option>
+            <option value="synth">Synth</option>
+          </select>
+          <button type="button" id="speakerTestBtn" class="speaker-test-btn" title="Play a warm test chord through your speakers">Test</button>
+        </div>
+        <button id="lapZoomBtn" title="Cycle Lap View magnification (100% / 112% / 125%) for distance reading with a guitar in your lap">100%</button>
       </div>
     </header>
 
-    <div class="fretboard-card">
+    <div class="fretboard-card" id="fretboardCard">
       <!-- Contextual Controls & Master Audio Transport -->
       <section class="workbench-bar">
         <!-- Left: Contextual Stage Controls -->
@@ -1099,13 +1099,13 @@
           <div class="field" id="ctrlStrings">
             <label>Strings</label>
             <select id="stringSetSelect">
-              <option value="all">All 6 Strings (E2–E4)</option>
-              <option value="0,1,2,3">4 Strings: D-G-B-E (Drop-2)</option>
-              <option value="1,2,3,4">4 Strings: A-D-G-B (Drop-2)</option>
-              <option value="0,1,2">3 Strings: G-B-E (High)</option>
-              <option value="1,2,3">3 Strings: D-G-B (Mid)</option>
-              <option value="2,3,4">3 Strings: A-D-G (Low-Mid)</option>
-              <option value="3,4,5">3 Strings: E-A-D (Bass)</option>
+              <option value="all">All 6 Strings (6E–1e)</option>
+              <option value="0,1,2,3">4 Strings: 4D-3G-2B-1e (Drop-2)</option>
+              <option value="1,2,3,4">4 Strings: 5A-4D-3G-2B (Drop-2)</option>
+              <option value="0,1,2">3 Strings: 3G-2B-1e (High)</option>
+              <option value="1,2,3">3 Strings: 4D-3G-2B (Mid)</option>
+              <option value="2,3,4">3 Strings: 5A-4D-3G (Low-Mid)</option>
+              <option value="3,4,5">3 Strings: 6E-5A-4D (Bass)</option>
             </select>
           </div>
 
@@ -1155,20 +1155,42 @@
             <button id="anchorUpBtn" title="Shift playable hand position higher on the neck">▶</button>
           </div>
 
-          <!-- Dot Label Switch: Intervals vs Note Names -->
+          <!-- Dot Label Switch: Intervals vs Note Names + Grip Spotlight -->
           <div class="field">
             <label>Dots</label>
             <div class="seg-switch">
               <button class="seg-btn active" id="modeIntervalsBtn" title="Show scale degrees (1, 3, 5, b7) inside dots">1-3-5</button>
               <button class="seg-btn" id="modeNotesBtn" title="Show note names (C, E, G, Bb) inside dots">C-E-G</button>
             </div>
+            <div class="seg-switch" title="Spotlight only the active playable hand grip, or light up all 15 frets at full brightness">
+              <button class="seg-btn active" id="modeFocusGripBtn" title="Spotlight only your playable hand grip and softly dim the rest of the neck">Focus Grip</button>
+              <button class="seg-btn" id="modeFullNeckBtn" title="Show all chord tones across all 15 frets at full brightness">Full Neck</button>
+            </div>
+          </div>
+
+          <!-- Always-Visible Quick Speaker Playback + Optional Spark 2 Live Input Dock -->
+          <div class="field transport-toggle-group">
+            <button type="button" id="quickPlayBtn" class="primary" title="Play or stop the active Song, Lick, or Backing Groove through your speakers">▶ Play</button>
+            <button type="button" id="quickPauseBtn" class="pause-btn" title="Pause / Resume and freeze active notes on the fretboard (Spacebar)">⏸</button>
+            <button id="quickStrumBtn" title="Strum active voicing across all active strings in the Play Zone">🎸 Strum</button>
+            <div class="spark-dock-inline collapsed" id="sparkAudioDock" title="Optional: connect Spark 2 USB-C Audio Interface or Microphone for live fretboard tracking, tuner, and Style Mirror">
+              <button type="button" id="sparkLiveBtn" class="spark-live-btn" title="Enable/disable live guitar input (Spark 2 USB or Mic)">⚡ Spark 2 / Mic</button>
+              <div class="spark-dock-details" id="sparkDockDetails">
+                <select id="audioInputSelect" class="spark-device-select" aria-label="Select guitar audio input device (Spark 2 USB or Mic)">
+                  <option value="">Auto (Spark 2 / Default)</option>
+                </select>
+                <span class="spark-meter" aria-hidden="true"><span id="sparkMeterFill"></span></span>
+                <span class="tuner-pill" id="sparkTunerReadout">Tuner · —</span>
+              </div>
+            </div>
+            <button id="toggleTransportBtn" aria-controls="practiceTransportCluster" aria-expanded="false" title="Show or hide Groove, Tempo (BPM), Drums & Arpeggiator controls">🎛️ Groove ▸</button>
           </div>
         </div>
 
         <!-- Right: Master Audio Transport (With Pause / Resume + Stop!) -->
-        <div class="control-cluster">
+        <div class="control-cluster" id="practiceTransportCluster">
           <button id="strumBtn" title="Strum active voicing across all active strings in the Play Zone">🎸 Strum</button>
-          <button id="arpBtn" title="Arpeggiate active chord or full CAGED box from low to high E4 and back">🎵 Arp</button>
+          <button id="arpBtn" title="Arpeggiate active chord or full CAGED box from low to high 1e and back">🎵 Arp</button>
           <button id="playBtn" class="primary" title="Start or Stop the active Practice Feel / Jam Groove">▶ Play Groove</button>
           <button id="pauseBtn" class="pause-btn" title="Pause / Resume groove or lick and keep active notes lit on the fretboard (Spacebar)">⏸ Pause</button>
           <select id="grooveSelect" title="Select Practice Feel (Drone / Arpeggiator) or Band Jam Groove">
@@ -1220,28 +1242,79 @@
        SCALABLE MASTER-DETAIL WORKBENCH (Left Library + Right Active Studio)
        ======================================================================== -->
   <div class="studio-split-deck" id="studioSplitDeck">
-    <!-- Left Sidebar: Scalable Curriculum & Style Library Navigator -->
+    <!-- Left Sidebar: Spacious, Readable Library Navigator -->
     <aside class="library-sidebar" id="librarySidebar">
       <div class="sidebar-header">
-        <span class="sidebar-title" id="sidebarModeTitle">Curriculum &amp; Style Library</span>
-        <div class="seg-switch">
-          <button class="seg-btn active" id="navScopeStageBtn" title="Show items for current stage">Stage</button>
-          <button class="seg-btn" id="navScopeAllBtn" title="Browse all lessons &amp; licks across all 5 stages">All (26)</button>
+        <div class="sidebar-header-top">
+          <span class="sidebar-title" id="sidebarModeTitle">Library</span>
+          <div class="seg-switch">
+            <button class="seg-btn active" id="navScopeStageBtn" title="Show items for the active studio mode">This Mode</button>
+            <button class="seg-btn" id="navScopeAllBtn" title="Browse all songs, licks, and lessons">All (30)</button>
+          </div>
         </div>
       </div>
-      <input type="search" id="librarySearchInput" class="sidebar-search" placeholder="🔍 Search lessons, licks, keys..." />
-      <div id="libraryNavList" style="display:flex; flex-direction:column; gap:8px;"></div>
+      <input type="search" id="librarySearchInput" class="sidebar-search" placeholder="🔍 Filter by song, artist, key, or skill..." />
+      <div id="libraryNavList" class="library-nav-list"></div>
     </aside>
 
-    <!-- Right Workspace: Active Lesson, TAB, or Voice Leading Studio -->
+    <!-- Right Workspace: Personal 3-Mode Studio OR Classic Theory Lab -->
     <main class="detail-workspace" data-view="playbook">
-      <nav class="workspace-view-tabs" aria-label="Study workspace views">
-        <span class="desk-label">THE STUDY DESK</span>
-        <button type="button" class="active" data-workspace-view="playbook" aria-pressed="true">Playbook</button>
-        <button type="button" data-workspace-view="practice" aria-pressed="false">Practice</button>
-        <button type="button" data-workspace-view="notes" aria-pressed="false">Notes &amp; technique</button>
-        <button type="button" id="todayWorkoutButton" class="workout-launch" aria-expanded="false">Start workout · 20 min</button>
+      <!-- New Clean 3-Mode Panels (My Path · Practice · Play) -->
+      <section id="myPathPanel" class="personal-panel" hidden></section>
+      <section id="practiceRoomPanel" class="personal-panel" hidden></section>
+      <section id="playStagePanel" class="personal-panel" hidden></section>
+
+      <nav class="workspace-view-tabs" aria-label="Study workspace controls">
+        <button type="button" id="backToMyPathBtn" class="primary" title="Return to My Path personal studio">← My Path</button>
+        <button type="button" id="studyDeskLibraryBtn" class="study-desk-library-toggle" aria-controls="librarySidebar" aria-expanded="true" title="Show or hide the left Library panel">◀ Hide Library</button>
+        <div id="labSubTabs" class="lab-sub-tabs" role="tablist" aria-label="Fretboard Lab topics" hidden>
+          <button type="button" class="lab-sub-btn active" data-lab-stage="foundation">Intervals &amp; Neck</button>
+          <button type="button" class="lab-sub-btn" data-lab-stage="triads">Triads &amp; 7ths</button>
+          <button type="button" class="lab-sub-btn" data-lab-stage="caged">CAGED &amp; Scales</button>
+        </div>
+        <div id="deskViewTabs" class="desk-view-tabs">
+          <button type="button" class="active" data-workspace-view="playbook" aria-pressed="true">Full Study</button>
+          <button type="button" data-workspace-view="practice" aria-pressed="false">Practice Only</button>
+        </div>
+        <button type="button" id="todayWorkoutButton" class="workout-launch" aria-expanded="false">⏱ 20-Min Workout</button>
       </nav>
+
+      <!-- Dismissible Quick-Start Guide so the studio is immediately clear -->
+      <section id="quickStartGuide" class="quick-start-guide" aria-label="How Guitar Mastery Studio works">
+        <div class="quick-start-header">
+          <div>
+            <span class="pane-kicker">QUICK START · HOW THIS STUDIO WORKS</span>
+            <h3>Pick music you enjoy, hear it through your speakers, and see why it works on the neck.</h3>
+          </div>
+          <div class="quick-start-actions">
+            <button type="button" id="guideTestAudioBtn" class="primary">🔊 Test Speakers</button>
+            <button type="button" id="dismissGuideBtn">Got it, hide</button>
+          </div>
+        </div>
+        <div class="quick-start-steps">
+          <div class="quick-step">
+            <span class="quick-step-num">1</span>
+            <div>
+              <strong>Hear It First (Speakers On)</strong>
+              <p>Click <strong>▶ Play</strong> (or click any fret on the neck above) to hear warm guitar &amp; band audio through your Mac speakers or Spark 2 USB. Adjust volume in the top bar anytime.</p>
+            </div>
+          </div>
+          <div class="quick-step">
+            <span class="quick-step-num">2</span>
+            <div>
+              <strong>Watch &amp; Freeze the Neck</strong>
+              <p>Dots are color-coded by chord role (Root, 3rd, 5th, 7th) so you learn <em>why</em> notes sound good. Hit <strong>Spacebar</strong> anytime to freeze the active grip on the fretboard.</p>
+            </div>
+          </div>
+          <div class="quick-step">
+            <span class="quick-step-num">3</span>
+            <div>
+              <strong>Play Along &amp; Fix Tricky Changes</strong>
+              <p>Slow any song or lick to 50%–100%, import your own <code>.gp</code> tab or MP3, click <strong>🎯 Drill This Change</strong> to master a chord shift, or toggle <strong>⚡ Spark 2 / Mic</strong> whenever you want live tuning &amp; feedback.</p>
+            </div>
+          </div>
+        </div>
+      </section>
       <section id="todayWorkoutPanel" class="today-workout-panel" aria-labelledby="todayWorkoutTitle" hidden>
         <header class="workout-panel-header">
           <div>
@@ -1276,6 +1349,15 @@
         <div id="workoutCompletion" class="workout-completion" hidden></div>
       </section>
       <!-- Stage 4 Only: Progression & Concrete Voice-Leading Workbench -->
+      <!-- Return to Song Banner (shown when drilling a song section in Voice Leading Studio) -->
+      <div id="songReturnBanner" class="song-return-banner" hidden>
+        <span id="songReturnText">Drilling song changes in Voice Leading Studio</span>
+        <button type="button" id="songReturnBtn" class="primary">← Return to Song</button>
+      </div>
+
+      <!-- Stage 6: Songs & Harmonic X-Ray Workbench -->
+      <section class="songs-studio" id="songsStudio" hidden></section>
+
       <section class="voice-leading-panel" id="voiceLeadingPanel">
         <div class="progression-strip" id="progressionStrip"></div>
 
@@ -1401,6 +1483,9 @@
       </section>
     </main>
   </div>
+  <!-- On-Demand Library & Theory Lab Modal Drawer -->
+  <div id="libraryModal" class="lib-modal" hidden></div>
+
 </div>
 
 <script type="module">
@@ -1409,6 +1494,7 @@
     STRING_MIDI,
     STRING_NAMES,
     QUALITIES,
+    ALL_INTERVAL_NAMES,
     PRESETS,
     getStageFretboardModel,
     resolveDetectedMidiToFretboard,
@@ -1417,31 +1503,61 @@
   } from './src/theory/fretboardSolver.js';
 
   import {
+    initAudio,
+    ensureAudioReady,
+    startCountIn,
+    startReturnCountIn,
+    setMasterVolume,
+    setAudioMuted,
+    isAudioMuted,
+    getOutputLevel,
+    playSpeakerTestChord,
     playCleanGuitarNote,
     strumNotes,
     arpeggiateNotes,
     playGrooveStep,
+    playBandBackingBeat,
     setVisualNoteListener,
-    clearScheduledAudioTimers,
-    LiveGuitarInput
+    clearScheduledAudioTimers
   } from './src/audio/cleanGuitarAudio.js';
+
+  import { setupInstrumentPicker } from './src/audio/instruments/sampler.js';
+  setupInstrumentPicker(document.getElementById('instrumentSound'));
+
+  import { StyleMirrorEngine } from './src/analysis/styleMirror.js';
+  import { SparkAudioInput, enumerateGuitarInputDevices } from './src/hardware/sparkAudio.js';
+  import { SongWorkbenchController } from './src/songs/songWorkbench.js';
+  import { loadMasteryState, GRIP_STYLES } from './src/state/masteryStore.js';
+  import { PersonalStudioController } from './src/studio/personalStudio.js';
 
   import { LESSONS_BY_STAGE } from './src/lessons/curriculum.js';
   import { STYLE_CATEGORIES, LICKS_BY_STYLE } from './src/lessons/licksLibrary.js';
   import {
     WORKOUT_BLOCKS,
+    applyWorkoutRating,
     createDailyWorkout,
+    createFretboardWarmup,
     getLocalDayKey,
     nextLocalDayKey
   } from './src/training/todaysWorkout.js';
 
   const STORAGE_KEY = 'guitar_mastery_studio_v4';
   const WORKOUT_STORAGE_KEY = 'guitar_mastery_studio_workout_v1';
+  const LAP_ZOOM_LEVELS = [1, 1.12, 1.25];
+
+  const masteryStore = loadMasteryState();
+  const initialGrip = GRIP_STYLES[masteryStore.profile.gripStyle] || GRIP_STYLES.triads;
 
   const state = {
-    stage: 'foundation',
+    appMode: 'path', // 'path' | 'practice' | 'play' | 'lab'
+    stage: 'songs',
+    lastLabStage: 'foundation',
+    guideDismissed: true,
+    masterVolume: 85,
     lessonIndexByStage: { foundation: 0, triads: 0, caged: 0, voiceleading: 0 },
     sidebarCollapsed: false,
+    transportCollapsed: true,
+    lapZoom: 1,
     navScopeAll: false,
     librarySearch: '',
     activePresetKey: null,
@@ -1455,7 +1571,7 @@
     lickStepTimers: [],
     root: 0,
     quality: 'dom7',
-    stringSet: 'all',
+    stringSet: initialGrip.stringSet,
     activeIntervalMask: { '1': true, '3': true, '5': true, '7': true },
     inversionFilter: 'all',
     selectedTriadIdx: null,
@@ -1475,7 +1591,12 @@
     pausedLitNotes: [],
     timerId: null,
     showIntervals: true,
-    litNotes: []
+    focusGripOnly: true,
+    litNotes: [],
+    songEarChallenge: false,
+    activeSongVoicing: [],
+    returnToSongContext: null,
+    lastBeatTimeMs: null
   };
 
   try {
@@ -1505,6 +1626,26 @@
       if (state.lickIndexByStyle.farran === undefined) {
         state.lickIndexByStyle.farran = 0;
       }
+      if (!LAP_ZOOM_LEVELS.includes(Number(state.lapZoom))) {
+        state.lapZoom = 1;
+      }
+      if (typeof state.transportCollapsed !== 'boolean') {
+        state.transportCollapsed = true;
+      }
+      if (!['foundation', 'triads', 'caged'].includes(state.lastLabStage)) {
+        state.lastLabStage = 'foundation';
+      }
+      if (typeof state.guideDismissed !== 'boolean') {
+        state.guideDismissed = false;
+      }
+      if (!['path', 'practice', 'play', 'lab'].includes(state.appMode)) {
+        state.appMode = 'path';
+      }
+      // Always honor the player's saved Personal Grip Style (defaults to Easy 3-String Triads!)
+      state.stringSet = initialGrip.stringSet;
+      if (typeof state.masterVolume === 'number') {
+        setMasterVolume(state.masterVolume / 100);
+      }
     }
   } catch (_) {}
 
@@ -1517,9 +1658,15 @@
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          appMode: state.appMode,
           stage: state.stage,
+          lastLabStage: state.lastLabStage,
+          guideDismissed: state.guideDismissed,
+          masterVolume: state.masterVolume,
           lessonIndexByStage: state.lessonIndexByStage,
           sidebarCollapsed: state.sidebarCollapsed,
+          transportCollapsed: state.transportCollapsed,
+          lapZoom: state.lapZoom,
           navScopeAll: state.navScopeAll,
           styleCategory: state.styleCategory,
           lickIndexByStyle: state.lickIndexByStyle,
@@ -1534,7 +1681,8 @@
           bpm: state.bpm,
           groovePattern: state.groovePattern,
           drumsEnabled: state.drumsEnabled,
-          showIntervals: state.showIntervals
+          showIntervals: state.showIntervals,
+          focusGripOnly: state.focusGripOnly
         })
       );
     } catch (_) {}
@@ -1615,15 +1763,28 @@
       workoutMemory.session.lickSnapshot ||= captureLickForWorkout();
       saveWorkoutMemory();
     } else {
-      workoutMemory.session.answers ||= [];
       workoutMemory.session.ratings ||= {};
       workoutMemory.session.elapsedSeconds ||= 0;
       workoutMemory.session.startedAt = workoutMemory.session.startedAt || null;
       workoutMemory.session.reviewing ||= {};
       workoutMemory.session.notes ||= '';
-      workoutMemory.session.questions ||= createDailyWorkout(dayKey).questions;
-      workoutMemory.session.progressionSnapshot ||= captureProgressionForWorkout();
-      workoutMemory.session.lickSnapshot ||= captureLickForWorkout();
+      workoutMemory.session.drillIndex = Number.isInteger(workoutMemory.session.drillIndex)
+        ? workoutMemory.session.drillIndex
+        : 0;
+      if (!workoutMemory.session.warmup || !Array.isArray(workoutMemory.session.warmup.drills)) {
+        workoutMemory.session.warmup = createFretboardWarmup(dayKey, workoutMemory.session.reviewing.fretboard?.warmup);
+      }
+      if (workoutMemory.session.status === 'planned') {
+        if (!workoutMemory.session.reviewing.progression?.snapshot) {
+          workoutMemory.session.progressionSnapshot = captureProgressionForWorkout();
+        }
+        if (!workoutMemory.session.reviewing.lick?.snapshot) {
+          workoutMemory.session.lickSnapshot = captureLickForWorkout();
+        }
+      } else {
+        workoutMemory.session.progressionSnapshot ||= captureProgressionForWorkout();
+        workoutMemory.session.lickSnapshot ||= captureLickForWorkout();
+      }
     }
     return workoutMemory.session;
   }
@@ -1774,16 +1935,15 @@
     const panel = document.getElementById('workoutCompletion');
     panel.replaceChildren();
     const title = workoutNode('h3', '', 'Workout complete');
-    const summary = session.answers.filter(answer => answer?.correct).length;
-    const score = workoutNode('p', '', `Fretboard recall: ${summary} of 5 correct. Elapsed practice: ${formatWorkoutTime(session.elapsedSeconds)}.`);
+    const elapsed = workoutNode('p', '', `Elapsed practice time: ${formatWorkoutTime(session.elapsedSeconds)}.`);
     const reviews = Object.keys(workoutMemory.reviewQueue).filter(id =>
       workoutMemory.reviewQueue[id]?.dueOn >= session.dayKey
     );
-    panel.append(title, score);
+    panel.append(title, elapsed);
     if (reviews.length) {
       panel.append(workoutNode('p', '', `Queued for your next session: ${reviews.map(id => WORKOUT_BLOCKS.find(block => block.id === id)?.title || id).join(', ')}.`));
     } else {
-      panel.append(workoutNode('p', '', 'Nothing was flagged for review. Your next workout will use a fresh set of fretboard questions.'));
+      panel.append(workoutNode('p', '', 'Nothing was flagged for review. Tomorrow’s session will rotate to a fresh fretboard key and zone.'));
     }
     const reflection = session.notes.trim();
     if (reflection) panel.append(workoutNode('p', '', `Your note: ${reflection}`));
@@ -1798,60 +1958,76 @@
     panel.append(actions);
   }
 
-  function renderWorkoutQuestion(session, card) {
-    const index = session.questionIndex || 0;
-    if (index >= session.questions.length) {
-      card.append(workoutNode('p', 'workout-question', `Recall score: ${session.answers.filter(answer => answer?.correct).length} / 5`));
-      card.append(workoutNode('div', 'workout-drill-copy', 'Now voice your answer aloud on the guitar before moving to the progression round.'));
-      const actions = workoutNode('div', 'workout-action-row');
-      actions.append(
-        workoutRatingButton('Solid — move to the progression', 'solid'),
-        workoutRatingButton('Review these again tomorrow', 'review')
-      );
-      card.append(actions);
-      return;
+  function applyWarmupDrillSetup(session) {
+    const warmup = session?.warmup;
+    if (!warmup || !Array.isArray(warmup.drills)) return;
+    const idx = Math.min(session.drillIndex || 0, warmup.drills.length - 1);
+    const drill = warmup.drills[idx];
+    if (!drill?.setup) return;
+    state.stage = drill.setup.stage || 'foundation';
+    state.root = drill.setup.root;
+    state.quality = drill.setup.quality;
+    state.stringSet = drill.setup.stringSet;
+    state.voiceAnchorFret = drill.setup.voiceAnchorFret;
+    if (drill.setup.activeIntervalMask) {
+      state.activeIntervalMask = { ...drill.setup.activeIntervalMask };
     }
+  }
 
-    const question = session.questions[index];
-    const prompt = workoutNode('p', 'workout-question', `Find ${question.targetNote} on the ${question.stringName} string. Which fret?`);
-    prompt.tabIndex = -1;
-    card.append(workoutNode('p', 'workout-kicker', `QUESTION ${index + 1} OF ${session.questions.length}`), prompt);
-    card.append(workoutNode('p', 'workout-drill-copy', 'Say your answer before you look at the choices. “Open” means fret 0.'));
-    const choices = workoutNode('div', 'workout-answer-grid');
-    choices.setAttribute('role', 'group');
-    choices.setAttribute('aria-label', 'Choose the fret for this note');
-    const answer = session.answers[index];
-    for (const fret of question.choices) {
-      const option = workoutNode('button', '', fret === 0 ? 'Open string' : `Fret ${fret}`);
-      option.type = 'button';
-      option.dataset.workoutChoice = String(fret);
-      option.setAttribute('aria-pressed', String(answer?.choice === fret));
-      if (answer) {
-        option.disabled = true;
-        if (fret === question.correctFret) option.classList.add('is-correct');
-        if (answer.choice === fret && !answer.correct) option.classList.add('is-incorrect');
-      }
-      choices.append(option);
+  function renderWorkoutWarmup(session, card) {
+    const warmup = session.warmup;
+    const drills = warmup?.drills || [];
+    const activeIdx = Math.min(session.drillIndex || 0, Math.max(0, drills.length - 1));
+    const activeDrill = drills[activeIdx];
+    if (!activeDrill) return;
+
+    const passTabs = workoutNode('div', 'workout-pass-tabs');
+    passTabs.setAttribute('role', 'group');
+    passTabs.setAttribute('aria-label', 'Warmup passes');
+    drills.forEach((drill, idx) => {
+      const btn = workoutNode('button', 'workout-pass-btn' + (idx === activeIdx ? ' active' : ''), `Pass ${idx + 1} · ${drill.title.split('·')[1]?.trim() || drill.title}`);
+      btn.type = 'button';
+      btn.dataset.workoutDrillIdx = String(idx);
+      btn.setAttribute('aria-pressed', String(idx === activeIdx));
+      passTabs.append(btn);
+    });
+    card.append(passTabs);
+
+    const heading = workoutNode('p', 'workout-question', activeDrill.title);
+    heading.tabIndex = -1;
+    card.append(heading);
+
+    const copy = workoutNode('div', 'workout-drill-copy');
+    copy.append(workoutNode('p', '', activeDrill.instruction));
+    card.append(copy);
+
+    const selfCheck = workoutNode('div', 'workout-selfcheck-box');
+    selfCheck.append(workoutNode('strong', '', 'Self-Check on Your Guitar (No Quiz — You Are the Judge)'));
+    selfCheck.append(workoutNode('span', '', activeDrill.selfCheck));
+    card.append(selfCheck);
+
+    const auditionRow = workoutNode('div', 'workout-action-row');
+    const strumBtn = workoutNode('button', '', '🎸 Strum Warmup Grip');
+    strumBtn.type = 'button';
+    strumBtn.dataset.workoutPlayback = 'strumBtn';
+    const arpBtn = workoutNode('button', '', '🎵 Arpeggiate Grip');
+    arpBtn.type = 'button';
+    arpBtn.dataset.workoutPlayback = 'arpBtn';
+    auditionRow.append(strumBtn, arpBtn);
+    if (activeIdx < drills.length - 1) {
+      const nextPassBtn = workoutNode('button', 'primary', `Next: Pass ${activeIdx + 2} →`);
+      nextPassBtn.type = 'button';
+      nextPassBtn.dataset.workoutDrillIdx = String(activeIdx + 1);
+      auditionRow.append(nextPassBtn);
     }
-    card.append(choices);
-    const feedback = workoutNode('p', 'workout-answer-feedback');
-    feedback.id = 'workoutAnswerFeedback';
-    feedback.setAttribute('role', 'status');
-    feedback.tabIndex = -1;
-    if (answer) {
-      feedback.textContent = answer.correct
-        ? `Correct — ${question.targetNote} is ${question.correctFret === 0 ? 'the open string' : `at fret ${question.correctFret}`} on ${question.stringName}.`
-        : `Not quite. ${question.targetNote} is ${question.correctFret === 0 ? 'the open string' : `at fret ${question.correctFret}`} on ${question.stringName}.`;
-    }
-    card.append(feedback);
-    if (answer) {
-      const next = workoutNode('button', 'primary', index === session.questions.length - 1 ? 'See your recall score' : 'Next question');
-      next.type = 'button';
-      next.dataset.workoutNextQuestion = 'true';
-      const actions = workoutNode('div', 'workout-action-row');
-      actions.append(next);
-      card.append(actions);
-    }
+    card.append(auditionRow);
+
+    const actions = workoutNode('div', 'workout-action-row');
+    actions.append(
+      workoutRatingButton('Solid — move to chord changes', 'solid'),
+      workoutRatingButton('Revisit this warmup tomorrow', 'review')
+    );
+    card.append(actions);
   }
 
   function renderWorkoutExercise(session) {
@@ -1866,8 +2042,8 @@
     card.append(stepLabel, title);
 
     if (block.id === 'fretboard') {
-      card.append(workoutNode('p', '', 'Build fast note recall across all six strings. Say the answer first, then use the fretboard to check yourself.'));
-      renderWorkoutQuestion(session, card);
+      card.append(workoutNode('p', '', `Today’s focus key: ${session.warmup.chordName} around Fret ${session.warmup.anchorFret} and Fret ${session.warmup.nextZoneFret}. Work through the three passes on your guitar—the fretboard above updates automatically for each pass.`));
+      renderWorkoutWarmup(session, card);
       return;
     }
 
@@ -1893,7 +2069,7 @@
       card.append(workoutNode('p', '', 'Hear the phrase once at full speed, slow it down with the instrument controls, then try it from memory before playing along again.'));
       card.append(workoutNode('p', 'workout-lick-title', lick?.title || 'Selected lick'));
       const playback = workoutNode('div', 'workout-action-row');
-      for (const [label, target] of [['Hear lick', 'playLickBtn'], ['Hear slowly · 55%', 'slowLickBtn'], ['Pause / resume', 'pauseBtn'], ['Stop', 'stopLickBtn']]) {
+      for (const [label, target] of [['Hear lick', 'playLickBtn'], ['Hear slowly · 55%', 'slowLickBtn'], ['Pause / resume', 'pauseLickBtn'], ['Stop', 'stopLickBtn']]) {
         const button = workoutNode('button', '', label);
         button.type = 'button';
         button.dataset.workoutPlayback = target;
@@ -1949,24 +2125,13 @@
 
   function saveWorkoutRating(blockId, rating) {
     const session = ensureTodayWorkout();
-    const block = WORKOUT_BLOCKS[session.stepIndex];
-    if (!block || block.id !== blockId) return;
-    session.ratings[blockId] = rating;
-    if (rating === 'review') {
-      const review = { dueOn: nextLocalDayKey(session.dayKey) };
-      if (blockId === 'fretboard') {
-        const missedIndex = session.answers.findIndex(answer => !answer?.correct);
-        review.question = cloneWorkoutValue(session.questions[missedIndex >= 0 ? missedIndex : 0]);
-      } else if (blockId === 'progression') {
-        review.snapshot = captureProgressionForWorkout();
-      } else if (blockId === 'lick') {
-        review.snapshot = captureLickForWorkout();
-      }
-      workoutMemory.reviewQueue[blockId] = review;
-    } else {
-      delete workoutMemory.reviewQueue[blockId];
-    }
-    session.stepIndex += 1;
+    const snapshot =
+      blockId === 'progression'
+        ? captureProgressionForWorkout()
+        : blockId === 'lick'
+        ? captureLickForWorkout()
+        : null;
+    if (!applyWorkoutRating(session, workoutMemory.reviewQueue, blockId, rating, snapshot)) return;
     saveWorkoutMemory();
     if (session.stepIndex < WORKOUT_BLOCKS.length) {
       setWorkoutExerciseStage(session.stepIndex);
@@ -1991,11 +2156,11 @@
       stopLickPlayback(true);
     }
 
+    const session = ensureTodayWorkout();
     if (block.id === 'fretboard') {
-      state.stage = 'foundation';
+      applyWarmupDrillSetup(session);
     } else if (block.id === 'progression') {
       state.stage = 'voiceleading';
-      const session = ensureTodayWorkout();
       const progression = session.reviewing.progression?.snapshot || session.progressionSnapshot;
       if (progression?.chords) {
         state.progression = cloneWorkoutValue(progression.chords);
@@ -2009,7 +2174,6 @@
       state.currentBeat = 0;
     } else if (block.id === 'lick') {
       state.stage = 'licks';
-      const session = ensureTodayWorkout();
       const lick = session.reviewing.lick?.snapshot || session.lickSnapshot;
       if (lick?.styleCategory && LICKS_BY_STYLE[lick.styleCategory]) {
         state.styleCategory = lick.styleCategory;
@@ -2035,8 +2199,15 @@
       workoutMemory.session = session;
     }
     if (session.status !== 'active') {
+      if (!session.reviewing.progression?.snapshot) {
+        session.progressionSnapshot = captureProgressionForWorkout();
+      }
+      if (!session.reviewing.lick?.snapshot) {
+        session.lickSnapshot = captureLickForWorkout();
+      }
       session.status = 'active';
       session.stepIndex = 0;
+      session.drillIndex = 0;
     }
     saveWorkoutMemory();
     setWorkoutView(true);
@@ -2055,7 +2226,6 @@
       elapsedSeconds: session.elapsedSeconds,
       ratings: cloneWorkoutValue(session.ratings),
       notes: session.notes,
-      correctAnswers: session.answers.filter(answer => answer?.correct).length,
     });
     workoutMemory.history = workoutMemory.history.slice(0, 40);
     if (workoutClockInterval) clearInterval(workoutClockInterval);
@@ -2080,26 +2250,16 @@
   });
 
   document.getElementById('todayWorkoutPanel').addEventListener('click', event => {
-    const answerButton = event.target.closest('[data-workout-choice]');
-    if (answerButton && !answerButton.disabled) {
+    const drillBtn = event.target.closest('[data-workout-drill-idx]');
+    if (drillBtn) {
       const session = ensureTodayWorkout();
-      const questionIndex = session.questionIndex || 0;
-      const question = session.questions[questionIndex];
-      if (!question || session.answers[questionIndex]) return;
-      const choice = Number(answerButton.dataset.workoutChoice);
-      session.answers.push({ choice, correct: choice === question.correctFret });
+      session.drillIndex = Number(drillBtn.dataset.workoutDrillIdx) || 0;
+      applyWarmupDrillSetup(session);
       saveWorkoutMemory();
-      renderWorkoutPanel();
-      document.getElementById('workoutAnswerFeedback')?.focus();
-      return;
-    }
-
-    if (event.target.closest('[data-workout-next-question]')) {
-      const session = ensureTodayWorkout();
-      session.questionIndex = (session.questionIndex || 0) + 1;
-      saveWorkoutMemory();
-      renderWorkoutPanel();
-      document.getElementById('workoutExerciseTitle')?.focus();
+      saveState();
+      renderAll();
+      const model = getStageFretboardModel(state);
+      strumNotes(model.playableVoicing);
       return;
     }
 
@@ -2183,7 +2343,15 @@
    * Supports simultaneous double-stop/chord notes sharing the same beat.
    */
   function playActiveLick(speedFactor = 1.0, startStepIdx = 0) {
+    ensureAudioReady();
     clearLickPlaybackTimers();
+    if (state.isPlaying) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+      state.isPlaying = false;
+      document.getElementById('playBtn').textContent = '▶ Play Groove';
+      renderBeatDots();
+    }
     const lick = getActiveLick();
     if (!lick || !lick.notes.length) return;
 
@@ -2255,8 +2423,23 @@
    * When paused, keeps the active notes lit on the fretboard (`state.pausedLitNotes`) indefinitely!
    */
   function togglePause() {
-    // Case 1: Currently playing or paused in a Lick (Stage 5)
-    if (state.stage === 'licks' && (state.isPlayingLick || (state.isPaused && state.activeLickStepIdx !== null))) {
+    // Case -1: Active Personal Studio Practice or Play mode
+    if (state.appMode === 'practice' && personalStudio?.togglePracticePause()) {
+      return;
+    }
+    if (state.appMode === 'play' && songWorkbench?.togglePause()) {
+      personalStudio?.renderPlay();
+      return;
+    }
+
+    // Case 0: Active Song Workbench playback
+    if (state.stage === 'songs' && songWorkbench.togglePause()) {
+      syncPauseButtons();
+      return;
+    }
+
+    // Case 1: Currently playing or paused in a Lick
+    if (state.isPlayingLick || (state.isPaused && state.activeLickStepIdx !== null)) {
       if (!state.isPaused) {
         state.isPaused = true;
         state.isPlayingLick = false;
@@ -2324,18 +2507,57 @@
     renderFretboard();
   }
 
+  let songWorkbench = null;
+  let personalStudio = null;
+
   function syncPauseButtons() {
     const pauseBtn = document.getElementById('pauseBtn');
     const pauseLickBtn = document.getElementById('pauseLickBtn');
-    const label = state.isPaused ? '▶ Resume' : '⏸ Pause';
+    const quickPauseBtn = document.getElementById('quickPauseBtn');
+    const quickPlayBtn = document.getElementById('quickPlayBtn');
+    const isSongPaused = state.stage === 'songs' && Boolean(songWorkbench?.isPaused);
+    const isAnyPaused = state.isPaused || isSongPaused;
+    const isAnyPlaying =
+      (state.stage === 'songs' && Boolean(songWorkbench?.isPlaying) && !songWorkbench?.isPaused) ||
+      (state.stage === 'licks' && state.isPlayingLick) ||
+      state.isPlaying;
+    const label = isAnyPaused ? '▶ Resume' : '⏸ Pause';
     if (pauseBtn) {
       pauseBtn.textContent = label;
-      pauseBtn.classList.toggle('paused-active', state.isPaused);
+      pauseBtn.classList.toggle('paused-active', isAnyPaused);
     }
     if (pauseLickBtn) {
       pauseLickBtn.textContent = label;
-      pauseLickBtn.classList.toggle('paused-active', state.isPaused);
+      pauseLickBtn.classList.toggle('paused-active', isAnyPaused);
     }
+    if (quickPauseBtn) {
+      quickPauseBtn.textContent = isAnyPaused ? '▶' : '⏸';
+      quickPauseBtn.classList.toggle('paused-active', isAnyPaused);
+    }
+    if (quickPlayBtn) {
+      quickPlayBtn.textContent = isAnyPlaying ? '⏹ Stop' : '▶ Play';
+    }
+  }
+
+  function getFretNoteAndInterval(s, f, midi = STRING_MIDI[s] + f, model = null) {
+    const activeModel = model || getStageFretboardModel(state);
+    const noteName = NOTES[midi % 12];
+    if (state.stage === 'licks') {
+      const lick = getActiveLick();
+      const lickHit = lick?.notes?.find(n => n.s === s && n.f === f);
+      if (lickHit?.role) return { noteName, role: lickHit.role };
+    }
+    const chordHit = activeModel.notes?.find(n => n.s === s && n.f === f);
+    if (chordHit?.role) return { noteName, role: chordHit.role };
+    const scaleHit = activeModel.scaleNotes?.find(n => n.s === s && n.f === f);
+    if (scaleHit?.role) return { noteName, role: scaleHit.role };
+
+    const root = activeModel.activeChord?.r ?? state.root;
+    const qKey = activeModel.activeChord?.q ?? state.quality;
+    const q = QUALITIES[qKey] || QUALITIES.maj;
+    const intv = ((midi % 12) - root + 12) % 12;
+    const role = q.names[intv] || ALL_INTERVAL_NAMES[intv] || String(intv);
+    return { noteName, role };
   }
 
   let animFrameId = null;
@@ -2344,9 +2566,9 @@
     state.litNotes.push(noteEvt);
 
     if (!state.isPaused) {
-      const noteName = NOTES[noteEvt.midi % 12] + (Math.floor(noteEvt.midi / 12) - 1);
+      const { noteName, role } = getFretNoteAndInterval(noteEvt.s, noteEvt.f, noteEvt.midi);
       document.getElementById('liveNoteReadout').textContent =
-        `Sounding: ${noteName} (${STRING_NAMES[noteEvt.s]} • Fret ${noteEvt.f})`;
+        `Sounding: ${noteName} • Interval ${role} (${STRING_NAMES[noteEvt.s]} • Fret ${noteEvt.f})`;
     }
 
     if (!animFrameId) {
@@ -2392,6 +2614,8 @@
   function syncDotTextButtons() {
     document.getElementById('modeIntervalsBtn').classList.toggle('active', state.showIntervals);
     document.getElementById('modeNotesBtn').classList.toggle('active', !state.showIntervals);
+    document.getElementById('modeFocusGripBtn')?.classList.toggle('active', state.focusGripOnly !== false);
+    document.getElementById('modeFullNeckBtn')?.classList.toggle('active', state.focusGripOnly === false);
   }
 
   function syncIntervalPills() {
@@ -2405,8 +2629,233 @@
   syncDotTextButtons();
   syncIntervalPills();
 
-  const guitarInput = new LiveGuitarInput({
-    onNoteOn: ({ midi }) => {
+  const styleMirror = new StyleMirrorEngine();
+
+  songWorkbench = new SongWorkbenchController({
+    container: document.getElementById('songsStudio'),
+    getState: () => state,
+    ensureAudioReady,
+    startCountIn,
+    startReturnCountIn,
+    playNote: playCleanGuitarNote,
+    playBandBackingBeat,
+    clearAudioTimers: clearScheduledAudioTimers,
+    onSongChordChange: ({ chord, anchorFret, bpm, groovePattern, xrayMode }) => {
+      state.root = chord.r;
+      state.quality = chord.q;
+      state.voiceAnchorFret = anchorFret;
+      state.bpm = bpm;
+      state.groovePattern = groovePattern;
+      state.songEarChallenge = xrayMode === 'ear';
+      state.lastBeatTimeMs = performance.now();
+      styleMirror.notifyChordChange(state.lastBeatTimeMs);
+      const model = getStageFretboardModel(state);
+      state.activeSongVoicing = model.playableVoicing || [];
+      syncToolbarInputs();
+      renderLiveVoicingStrip();
+      renderFretboard();
+      if (state.appMode === 'play' && personalStudio) {
+        personalStudio.renderPlay();
+      }
+    },
+    onSendToVoiceLeading: ({ songId, songTitle, sectionLabel, chords, anchorFret, bpm, groovePattern }) => {
+      state.returnToSongContext = { songId, songTitle, sectionLabel };
+      state.progression = chords;
+      state.activeChordIdx = 0;
+      state.voiceAnchorFret = anchorFret;
+      state.bpm = bpm;
+      state.groovePattern = groovePattern;
+      state.songEarChallenge = false;
+      state.stage = 'voiceleading';
+      saveState();
+      renderAll();
+      const model = getStageFretboardModel(state);
+      strumNotes(model.playableVoicing);
+    },
+    onLiveReadout: text => {
+      document.getElementById('liveNoteReadout').textContent = text;
+    },
+    onRenderFretboard: () => {
+      syncPauseButtons();
+      renderFretboard();
+      if (state.appMode === 'play' && personalStudio) {
+        const giant = document.getElementById('playGiantChord');
+        const nextEl = document.getElementById('playNextChord');
+        const song = songWorkbench.getActiveSong();
+        if (giant && song) {
+          const idx = songWorkbench.activeBarIdx;
+          const b = song.bars[idx] || song.bars[0];
+          const nextIdx =
+            songWorkbench.loopEnabled && idx + 1 > songWorkbench.loopEndBar
+              ? songWorkbench.loopStartBar
+              : (idx + 1) % song.bars.length;
+          const nb = song.bars[nextIdx] || b;
+          giant.textContent = b.chord.symbol;
+          if (nextEl) nextEl.textContent = nb.chord.symbol;
+          document.querySelectorAll('[data-play-bar]').forEach(el => {
+            el.classList.toggle('active-bar', Number(el.dataset.playBar) === idx);
+          });
+          document.querySelectorAll('[data-play-step-idx]').forEach(el => {
+            el.classList.toggle('playing', Number(el.dataset.playStepIdx) === songWorkbench.activeEventIdx);
+          });
+        }
+      }
+    },
+    onSidebarUpdate: () => renderLibrarySidebar(),
+    getStyleMirrorSummary: () => styleMirror.getSummary(),
+    getStyleMirrorMarkdown: () => styleMirror.toMarkdownSnapshot(),
+    onResetStyleMirror: () => styleMirror.reset()
+  });
+
+  personalStudio = new PersonalStudioController({
+    pathContainer: document.getElementById('myPathPanel'),
+    practiceContainer: document.getElementById('practiceRoomPanel'),
+    playContainer: document.getElementById('playStagePanel'),
+    libraryModal: document.getElementById('libraryModal'),
+    masteryStore,
+    songWorkbench,
+    getAppState: () => state,
+    getFretboardModel: () => getStageFretboardModel(state),
+    ensureAudioReady,
+    startCountIn,
+    playNote: playCleanGuitarNote,
+    strumNotes,
+    playBandBackingBeat,
+    clearAudioTimers: clearScheduledAudioTimers,
+    onApplyGripStyle: grip => {
+      state.stringSet = grip.stringSet;
+      saveState();
+      renderAll();
+    },
+    onModeChange: mode => switchAppMode(mode),
+    onOpenLegacyLab: (stageId, lessonIdx) => {
+      personalStudio.stopPractice(true);
+      songWorkbench.stop();
+      state.appMode = 'lab';
+      state.stage = stageId || 'foundation';
+      if (LESSONS_BY_STAGE[state.stage]) {
+        state.lessonIndexByStage[state.stage] = lessonIdx || 0;
+      }
+      saveState();
+      renderAll();
+    },
+    onOpenWorkout: () => {
+      personalStudio.stopPractice(true);
+      songWorkbench.stop();
+      state.appMode = 'lab';
+      saveState();
+      renderAll();
+      setWorkoutView(true);
+    },
+    onLiveReadout: text => {
+      document.getElementById('liveNoteReadout').textContent = text;
+    },
+    onRenderFretboard: () => {
+      renderLiveVoicingStrip();
+      renderFretboard();
+    },
+    getStyleMirrorSummary: () => styleMirror.getSummary(),
+    getStyleMirrorMarkdown: () => styleMirror.toMarkdownSnapshot(),
+    onResetStyleMirror: () => styleMirror.reset()
+  });
+
+  function switchAppMode(mode) {
+    closeWorkoutView();
+    stopLickPlayback();
+    if (mode !== 'play') songWorkbench.stop();
+    if (mode !== 'practice') personalStudio.stopPractice(true);
+    if (state.isPlaying) {
+      clearInterval(state.timerId);
+      state.timerId = null;
+      state.isPlaying = false;
+      document.getElementById('playBtn').textContent = '▶ Play Groove';
+    }
+
+    state.appMode = mode;
+    if (mode === 'play') {
+      state.stage = 'songs';
+      const activeId = masteryStore.profile.activeSongId;
+      if (activeId && songWorkbench.activeSongId !== activeId) {
+        songWorkbench.selectSong(activeId);
+      } else {
+        songWorkbench.syncFretboardToActiveBar();
+      }
+    } else if (mode === 'practice') {
+      personalStudio.ensurePracticeItem();
+      personalStudio.syncFretboardToPractice();
+    }
+    saveState();
+    renderAll();
+    const ws = document.querySelector('.detail-workspace');
+    if (ws) ws.scrollTop = 0;
+  }
+
+  async function refreshAudioInputSelect() {
+    const selectEl = document.getElementById('audioInputSelect');
+    if (!selectEl) return;
+    const devices = await enumerateGuitarInputDevices();
+    const preferred = guitarInput.selectedDeviceId;
+    const sparkFound = devices.find(d => d.isSpark);
+    const opts = [
+      `<option value="">${sparkFound ? `Auto (⚡ ${sparkFound.label})` : 'Auto (Spark 2 / Default)'}</option>`,
+      ...devices.map(
+        d => `<option value="${d.deviceId}" ${d.deviceId === preferred ? 'selected' : ''}>${d.badge} ${d.label}</option>`
+      )
+    ];
+    selectEl.innerHTML = opts.join('');
+    if (preferred && devices.some(d => d.deviceId === preferred)) {
+      selectEl.value = preferred;
+    }
+  }
+
+  const guitarInput = new SparkAudioInput({
+    getAudioContext: () => initAudio(),
+    onPitchFrame: frame => {
+      const meterEl = document.getElementById('sparkMeterFill');
+      const tunerEl = document.getElementById('sparkTunerReadout');
+      if (meterEl) {
+        const pct = Math.min(100, Math.round((frame?.rms || 0) * 420));
+        meterEl.style.width = `${pct}%`;
+      }
+      if (tunerEl && frame?.detected) {
+        const sign = frame.cents > 0 ? '+' : '';
+        tunerEl.textContent = `${frame.noteName}${frame.octave} · ${sign}${frame.cents}¢`;
+        tunerEl.classList.toggle('in-tune', frame.isInTune);
+      } else if (tunerEl && !guitarInput.active) {
+        tunerEl.textContent = 'Tuner · —';
+        tunerEl.classList.remove('in-tune');
+      }
+    },
+    onStatusChange: status => {
+      const sparkBtn = document.getElementById('sparkLiveBtn');
+      const sparkDock = document.getElementById('sparkAudioDock');
+      const micBtn = document.getElementById('micBtn');
+      if (sparkDock) {
+        sparkDock.classList.toggle('collapsed', !status.active);
+      }
+      if (sparkBtn) {
+        sparkBtn.classList.toggle('mic-live', status.active);
+        sparkBtn.textContent = status.active
+          ? (status.isSpark ? '⚡ Spark 2 Live' : '🎙️ Live In')
+          : '⚡ Spark 2 / Mic';
+      }
+      if (micBtn) {
+        micBtn.classList.toggle('mic-live', status.active);
+        micBtn.textContent = status.active ? (status.isSpark ? '⚡ Live' : '🎙️ Live') : '🎙️';
+      }
+      if (status.active) {
+        refreshAudioInputSelect();
+      } else {
+        const meterEl = document.getElementById('sparkMeterFill');
+        const tunerEl = document.getElementById('sparkTunerReadout');
+        if (meterEl) meterEl.style.width = '0%';
+        if (tunerEl) {
+          tunerEl.textContent = 'Tuner · —';
+          tunerEl.classList.remove('in-tune');
+        }
+      }
+    },
+    onNoteOn: ({ midi, cents, source, deviceLabel, timestamp }) => {
       const preferredStrings =
         state.stringSet === 'all' ? [0, 1, 2, 3, 4, 5] : state.stringSet.split(',').map(Number);
       const pos = resolveDetectedMidiToFretboard(midi, state.voiceAnchorFret, preferredStrings);
@@ -2418,20 +2867,107 @@
           duration: 1.5,
           startedAt: performance.now()
         });
-        const noteName = NOTES[midi % 12] + (Math.floor(midi / 12) - 1);
+        const activeModel = getStageFretboardModel(state);
+        styleMirror.recordNote({
+          s: pos.s,
+          f: pos.f,
+          midi,
+          chord: activeModel.activeChord,
+          bpm: state.bpm,
+          isPlaying: state.isPlaying || songWorkbench.isPlaying,
+          lastBeatTimeMs: state.lastBeatTimeMs,
+          timestamp,
+          source
+        });
+        if (state.stage === 'songs') {
+          songWorkbench.refreshStyleMirrorCard();
+        }
+        const { noteName, role } = getFretNoteAndInterval(pos.s, pos.f, midi, activeModel);
+        const srcTag = source === 'spark-usb' ? '⚡ Spark 2' : (deviceLabel || 'Guitar In');
+        const sign = cents > 0 ? '+' : '';
         document.getElementById('liveNoteReadout').textContent =
-          `Mic Detected: ${noteName} (${STRING_NAMES[pos.s]} • Fret ${pos.f})`;
+          `${srcTag}: ${noteName} (${sign}${cents}¢) • Interval ${role} (${STRING_NAMES[pos.s]} • Fret ${pos.f})`;
         if (!animFrameId) animFrameId = requestAnimationFrame(tickNoteGlowLoop);
       }
     }
   });
 
-  function syncStageVisibility() {
-    const s = state.stage;
+  if (navigator.mediaDevices?.addEventListener) {
+    navigator.mediaDevices.addEventListener('devicechange', () => refreshAudioInputSelect());
+  }
+  refreshAudioInputSelect();
 
-    document.querySelectorAll('.stage-tab').forEach(btn => {
-      btn.classList.toggle('active', btn.dataset.stage === s);
+  function syncStageVisibility() {
+    const mode = state.appMode || 'path';
+    document.body.dataset.appMode = mode;
+
+    document.querySelectorAll('[data-app-mode]').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.appMode === mode);
     });
+
+    const fretboardCardEl = document.getElementById('fretboardCard');
+    if (fretboardCardEl) {
+      const showFretboard =
+        (mode === 'practice' && (personalStudio?.practiceShowNeck || personalStudio?.practiceItem?.kind === 'lick')) ||
+        mode === 'lab' ||
+        (mode === 'play' && Boolean(personalStudio?.playShowNeck));
+      fretboardCardEl.hidden = !showFretboard;
+      fretboardCardEl.classList.toggle('clean-mode', mode === 'practice' || mode === 'play');
+    }
+
+    const myPathPanel = document.getElementById('myPathPanel');
+    const practicePanel = document.getElementById('practiceRoomPanel');
+    const playPanel = document.getElementById('playStagePanel');
+    if (myPathPanel) myPathPanel.hidden = mode !== 'path';
+    if (practicePanel) practicePanel.hidden = mode !== 'practice';
+    if (playPanel) playPanel.hidden = mode !== 'play';
+
+    const s = state.stage;
+    const isLabStage = s === 'foundation' || s === 'triads' || s === 'caged';
+    if (isLabStage) state.lastLabStage = s;
+
+    const labSubTabs = document.getElementById('labSubTabs');
+    if (labSubTabs) {
+      labSubTabs.hidden = !isLabStage;
+      labSubTabs.querySelectorAll('.lab-sub-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.labStage === s);
+      });
+    }
+
+    const deskViewTabs = document.getElementById('deskViewTabs');
+    if (deskViewTabs) {
+      deskViewTabs.hidden = s === 'songs';
+    }
+
+    const guideEl = document.getElementById('quickStartGuide');
+    if (guideEl) {
+      guideEl.hidden = Boolean(state.guideDismissed);
+    }
+    const guideBtn = document.getElementById('toggleGuideBtn');
+    if (guideBtn) {
+      guideBtn.classList.toggle('active-toggle', !state.guideDismissed);
+    }
+
+    const volSlider = document.getElementById('masterVolSlider');
+    if (volSlider) volSlider.value = String(state.masterVolume ?? 85);
+    const muteBtn = document.getElementById('speakerMuteBtn');
+    if (muteBtn) {
+      const muted = isAudioMuted() || (state.masterVolume ?? 85) === 0;
+      muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+      muteBtn.setAttribute('aria-pressed', String(muted));
+    }
+
+    const sidebarTitle = document.getElementById('sidebarModeTitle');
+    if (sidebarTitle) {
+      sidebarTitle.textContent =
+        s === 'songs'
+          ? 'Songs Library'
+          : s === 'licks'
+          ? 'Style Book & Licks'
+          : s === 'voiceleading'
+          ? 'Chord Changes'
+          : 'Fretboard Lab';
+    }
 
     // Note: We NEVER forcibly overwrite `state.stringSet = 'all'` anymore—All 6 Strings works in every stage!
     syncToolbarInputs();
@@ -2439,7 +2975,7 @@
 
     document.getElementById('ctrlLicksBar').style.display = s === 'licks' ? 'flex' : 'none';
     document.getElementById('ctrlRootQuality').style.display =
-      s === 'voiceleading' || s === 'licks' ? 'none' : 'flex';
+      s === 'voiceleading' || s === 'licks' || s === 'songs' ? 'none' : 'flex';
     document.getElementById('ctrlIntervalPills').style.display = s === 'foundation' ? 'flex' : 'none';
     document.getElementById('ctrlProgression').style.display = s === 'voiceleading' ? 'flex' : 'none';
     document.getElementById('ctrlStrings').style.display =
@@ -2447,21 +2983,56 @@
     document.getElementById('ctrlTriads').style.display = s === 'triads' ? 'flex' : 'none';
     document.getElementById('ctrlCaged').style.display = s === 'caged' ? 'flex' : 'none';
     document.getElementById('ctrlAnchor').style.display =
-      s === 'foundation' || s === 'triads' || s === 'voiceleading' ? 'flex' : 'none';
+      s === 'foundation' || s === 'triads' || s === 'voiceleading' || s === 'songs' ? 'flex' : 'none';
 
     document.getElementById('legendScale').style.display = s === 'caged' ? 'inline' : 'none';
     document.getElementById('legendVoiceLeading').style.display = s === 'voiceleading' ? 'inline' : 'none';
     document.getElementById('voiceLeadingPanel').classList.toggle('visible', s === 'voiceleading');
     document.getElementById('licksStudio').classList.toggle('visible', s === 'licks');
-    document.getElementById('lessonStudio').style.display = s === 'licks' ? 'none' : 'flex';
+    document.getElementById('songsStudio').hidden = s !== 'songs';
+    document.getElementById('lessonStudio').style.display = s === 'licks' || s === 'songs' ? 'none' : 'flex';
+
+    const returnBanner = document.getElementById('songReturnBanner');
+    if (returnBanner) {
+      const showReturn = s === 'voiceleading' && Boolean(state.returnToSongContext);
+      returnBanner.hidden = !showReturn;
+      if (showReturn) {
+        document.getElementById('songReturnText').textContent =
+          `Drilling ${state.returnToSongContext.songTitle} (${state.returnToSongContext.sectionLabel}) in Voice Leading Studio`;
+      }
+    }
 
     document.getElementById('anchorReadout').textContent = `Fret ${state.voiceAnchorFret}`;
     document.getElementById('allShapesBtn').style.display =
       s === 'triads' && state.selectedTriadIdx !== null ? 'inline-flex' : 'none';
 
+    const sidebarExpanded = !state.sidebarCollapsed;
     document.getElementById('studioSplitDeck').classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
-    document.getElementById('toggleSidebarBtn').setAttribute('aria-expanded', String(!state.sidebarCollapsed));
-    document.getElementById('toggleSidebarBtn').classList.toggle('active-toggle', !state.sidebarCollapsed);
+    const studyDeskLibBtn = document.getElementById('studyDeskLibraryBtn');
+    if (studyDeskLibBtn) {
+      studyDeskLibBtn.setAttribute('aria-expanded', String(sidebarExpanded));
+      studyDeskLibBtn.textContent = sidebarExpanded ? '◀ Hide Library' : '📚 Browse Library';
+    }
+
+    const fretboardCard = document.getElementById('fretboardCard');
+    if (fretboardCard) {
+      fretboardCard.classList.toggle('transport-collapsed', Boolean(state.transportCollapsed));
+    }
+    const transportBtn = document.getElementById('toggleTransportBtn');
+    if (transportBtn) {
+      const expanded = !state.transportCollapsed;
+      transportBtn.setAttribute('aria-expanded', String(expanded));
+      transportBtn.classList.toggle('active-toggle', expanded);
+      transportBtn.textContent = expanded ? '🎛️ Hide Groove ▾' : '🎛️ Groove ▸';
+    }
+
+    const zoomVal = LAP_ZOOM_LEVELS.includes(Number(state.lapZoom)) ? Number(state.lapZoom) : 1;
+    document.documentElement.style.setProperty('--lap-zoom', String(zoomVal));
+    const zoomBtn = document.getElementById('lapZoomBtn');
+    if (zoomBtn) {
+      zoomBtn.textContent = `${Math.round(zoomVal * 100)}%`;
+      zoomBtn.classList.toggle('active-toggle', zoomVal > 1);
+    }
   }
 
   /**
@@ -2474,11 +3045,15 @@
 
     const model = getStageFretboardModel(state);
     const chName = `${NOTES[model.activeChord.r]}${QUALITIES[model.activeChord.q].label}`;
+    if (state.stage === 'songs' && state.songEarChallenge) {
+      stripEl.innerHTML = `<span class="voicing-strip-label">EAR MODE<br>${chName}</span><span class="string-chip" style="grid-column:2 / -1; justify-content:center; color:#e3c28a;">Fretboard &amp; grip hidden — find ${chName} by ear, then check Style Mirror below</span>`;
+      return;
+    }
     const fingered = assignFingersToVoicing(model.playableVoicing);
     const byString = new Map(fingered.map(n => [n.s, n]));
 
     let html = `<span class="voicing-strip-label">ACTIVE GRIP<br>${chName}</span>`;
-    // Show strings from 6th (E2, s=5) to 1st (E4, s=0)
+    // Show strings from 6th (6E, s=5) to 1st (1e, s=0)
     for (let s = 5; s >= 0; s--) {
       const item = byString.get(s);
       if (item) {
@@ -2511,15 +3086,51 @@
     listEl.innerHTML = '';
 
     const stageMeta = [
-      { id: 'foundation', label: '01 • Fretboard & Intervals' },
-      { id: 'triads', label: '02 • Triads & 7th Voicings' },
-      { id: 'caged', label: '03 • CAGED & Scales' },
-      { id: 'voiceleading', label: '04 • Voice Leading Studio' }
+      { id: 'foundation', label: 'Intervals & Neck' },
+      { id: 'triads', label: 'Triads & 7th Voicings' },
+      { id: 'caged', label: 'CAGED & Scales' },
+      { id: 'voiceleading', label: 'Chord Changes' }
     ];
 
-    // 1. Curriculum Stages (01–04)
+    // Show Songs first in All-mode or when in Songs mode!
+    if (state.navScopeAll || q || state.stage === 'songs') {
+      const songs = songWorkbench.songs || [];
+      const matching = songs.filter(
+        sg => !q || `${sg.title} ${sg.artistStyle} ${sg.keyLabel} ${sg.xrayOverview}`.toLowerCase().includes(q)
+      );
+      if (matching.length) {
+        const group = document.createElement('div');
+        group.className = 'nav-group';
+        group.innerHTML = `<div class="nav-group-header"><span>🎵 Songs</span><span>${matching.length}</span></div>`;
+        matching.forEach(sg => {
+          const isCurrent = state.stage === 'songs' && songWorkbench.activeSongId === sg.id;
+          const btn = document.createElement('button');
+          btn.className = 'nav-item-btn' + (isCurrent ? ' active' : '');
+          btn.innerHTML = `
+            <span class="nav-item-title">${sg.title}</span>
+            <span class="nav-item-sub">${sg.artistStyle} · ${sg.bpm} BPM</span>
+          `;
+          btn.addEventListener('click', () => {
+            closeWorkoutView();
+            stopLickPlayback();
+            state.stage = 'songs';
+            state.returnToSongContext = null;
+            songWorkbench.selectSong(sg.id);
+            saveState();
+            renderAll();
+          });
+          group.appendChild(btn);
+        });
+        listEl.appendChild(group);
+      }
+    }
+
+    // 1. Curriculum & Chord Changes (Fretboard Lab shows all 3 lab sections cleanly when browsing!)
+    const inLab = state.stage === 'foundation' || state.stage === 'triads' || state.stage === 'caged';
     stageMeta.forEach(sm => {
-      if (!state.navScopeAll && !q && state.stage !== sm.id) return;
+      const isLabGroup = sm.id === 'foundation' || sm.id === 'triads' || sm.id === 'caged';
+      const showGroup = state.navScopeAll || q || state.stage === sm.id || (inLab && isLabGroup);
+      if (!showGroup) return;
       const lessons = LESSONS_BY_STAGE[sm.id] || [];
       const matching = lessons
         .map((l, idx) => ({ l, idx }))
@@ -2535,12 +3146,15 @@
         const isCurrent = state.stage === sm.id && (state.lessonIndexByStage[sm.id] || 0) === idx;
         const btn = document.createElement('button');
         btn.className = 'nav-item-btn' + (isCurrent ? ' active' : '');
+        const cleanSub = (l.subtitle || '').split('—')[0].split('•')[0].trim();
         btn.innerHTML = `
-          <span>${l.title}</span>
-          <span class="nav-item-sub">${l.subtitle}</span>
+          <span class="nav-item-title">${l.title}</span>
+          <span class="nav-item-sub">${cleanSub}</span>
         `;
         btn.addEventListener('click', () => {
+          closeWorkoutView();
           stopLickPlayback();
+          songWorkbench.stop();
           state.stage = sm.id;
           state.lessonIndexByStage[sm.id] = idx;
           if (l.presets && l.presets[0]) {
@@ -2556,7 +3170,7 @@
       listEl.appendChild(group);
     });
 
-    // 2. Stage 05 Licks & Style Book Categories
+    // 2. Licks & Style Book Categories
     if (state.navScopeAll || q || state.stage === 'licks') {
       STYLE_CATEGORIES.forEach(cat => {
         const licks = LICKS_BY_STYLE[cat.id] || [];
@@ -2577,12 +3191,15 @@
             (state.lickIndexByStyle[cat.id] || 0) === idx;
           const btn = document.createElement('button');
           btn.className = 'nav-item-btn' + (isCurrent ? ' active' : '');
+          const shortSub = lk.subtitle.split('•')[0].trim();
           btn.innerHTML = `
-            <span>${lk.title}</span>
-            <span class="nav-item-sub">${lk.subtitle.split('•').slice(0, 2).join('•')}</span>
+            <span class="nav-item-title">${lk.title}</span>
+            <span class="nav-item-sub">${shortSub}</span>
           `;
           btn.addEventListener('click', () => {
+            closeWorkoutView();
             stopLickPlayback();
+            songWorkbench.stop();
             state.stage = 'licks';
             state.styleCategory = cat.id;
             state.lickIndexByStyle[cat.id] = idx;
@@ -2629,7 +3246,7 @@
   }
 
   function renderLessonPanel() {
-    if (state.stage === 'licks') return;
+    if (state.stage === 'licks' || state.stage === 'songs') return;
     const lessons = LESSONS_BY_STAGE[state.stage] || [];
     const activeIdx = state.lessonIndexByStage[state.stage] || 0;
     const lesson = lessons[activeIdx] || lessons[0];
@@ -2953,23 +3570,33 @@
     );
 
     ctx.save();
-    if (state.stage === 'licks') {
-      ctx.globalAlpha = 0.25;
-    }
+    const shouldSpotlightGrip =
+      state.focusGripOnly !== false &&
+      (state.stage === 'songs' || state.stage === 'foundation') &&
+      playableSet.size > 0;
+
     model.notes.forEach(n => {
       const x = fretX(n.f), y = stringY(n.s);
       const isPlayableVoice = playableSet.has(`${n.s}:${n.f}`);
 
+      if (state.stage === 'licks') {
+        ctx.globalAlpha = 0.22;
+      } else if (shouldSpotlightGrip && !isPlayableVoice) {
+        ctx.globalAlpha = 0.22;
+      } else {
+        ctx.globalAlpha = 1;
+      }
+
       ctx.fillStyle = colorForRole(n.role);
       ctx.beginPath();
-      ctx.arc(x, y, 12.5, 0, Math.PI * 2);
+      ctx.arc(x, y, isPlayableVoice ? 13 : 11.5, 0, Math.PI * 2);
       ctx.fill();
 
-      if (isPlayableVoice && (state.stage === 'foundation' || state.stage === 'caged')) {
-        ctx.strokeStyle = 'rgba(244, 238, 228, 0.88)';
-        ctx.lineWidth = 2;
+      if (isPlayableVoice && (state.stage === 'foundation' || state.stage === 'caged' || state.stage === 'songs')) {
+        ctx.strokeStyle = 'rgba(244, 238, 228, 0.92)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(x, y, 13.5, 0, Math.PI * 2);
+        ctx.arc(x, y, 14, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -3040,6 +3667,7 @@
     if (state.isPaused && state.pausedLitNotes.length > 0) {
       state.pausedLitNotes.forEach(pn => {
         const x = fretX(pn.f), y = stringY(pn.s);
+        const { noteName, role } = getFretNoteAndInterval(pn.s, pn.f, pn.midi, model);
         ctx.strokeStyle = 'rgba(255, 213, 153, 0.95)';
         ctx.lineWidth = 3.5;
         ctx.beginPath();
@@ -3054,7 +3682,7 @@
         ctx.fillStyle = '#14110f';
         ctx.font = '700 11px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(NOTES[pn.midi % 12], x, y + 3.5);
+        ctx.fillText(state.showIntervals ? role : noteName, x, y + 3.5);
       });
     }
 
@@ -3064,6 +3692,7 @@
       if (age >= 1) return;
       const alpha = Math.pow(1 - age, 1.5);
       const x = fretX(lit.f), y = stringY(lit.s);
+      const { noteName, role } = getFretNoteAndInterval(lit.s, lit.f, lit.midi, model);
 
       const radius = 14 + age * 13;
       ctx.strokeStyle = `rgba(248, 214, 120, ${alpha * 0.92})`;
@@ -3077,10 +3706,22 @@
       ctx.arc(x, y, 13.5, 0, Math.PI * 2);
       ctx.fill();
 
+      // Strumming/playback respects the Intervals/Notes toggle; clicking any fret reveals the underlying note or interval
+      const primaryLabel = lit.fromClick
+        ? (state.showIntervals ? noteName : role)
+        : (state.showIntervals ? role : noteName);
+
       ctx.fillStyle = '#14110f';
       ctx.font = '700 11px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(NOTES[lit.midi % 12], x, y + 3.5);
+      ctx.fillText(primaryLabel, x, y + 3.5);
+
+      if (lit.fromClick) {
+        const secondaryLabel = state.showIntervals ? role : noteName;
+        ctx.fillStyle = `rgba(255, 213, 153, ${Math.min(1, alpha * 1.15)})`;
+        ctx.font = '700 9.5px "JetBrains Mono", monospace';
+        ctx.fillText(secondaryLabel, x, y - 16);
+      }
     });
   }
 
@@ -3208,12 +3849,14 @@
     renderLiveVoicingStrip();
     renderFretboard();
 
+    state.lastBeatTimeMs = performance.now();
     state.currentBeat++;
     if (state.currentBeat >= state.beatsPerChord) {
       state.currentBeat = 0;
       if (state.stage === 'voiceleading') {
         const mod = state.loopPairOnly ? 2 : state.progression.length;
         state.activeChordIdx = (state.activeChordIdx + 1) % mod;
+        styleMirror.notifyChordChange(state.lastBeatTimeMs);
         renderVoiceLeadingPanel();
       }
     }
@@ -3221,14 +3864,26 @@
 
   function renderAll() {
     syncStageVisibility();
+    syncPauseButtons();
     renderBeatDots();
     renderLiveVoicingStrip();
     renderFretboard();
-    renderLibrarySidebar();
-    renderVoiceLeadingPanel();
-    renderLessonPanel();
-    renderLicksStudio();
-    renderWorkoutPanel();
+    if (state.appMode === 'path') {
+      personalStudio.renderMyPath();
+    } else if (state.appMode === 'practice') {
+      personalStudio.renderPractice();
+    } else if (state.appMode === 'play') {
+      personalStudio.renderPlay();
+    } else {
+      renderLibrarySidebar();
+      renderVoiceLeadingPanel();
+      renderLessonPanel();
+      renderLicksStudio();
+      if (state.stage === 'songs') {
+        songWorkbench.render();
+      }
+      renderWorkoutPanel();
+    }
   }
 
   // Event Listeners
@@ -3256,24 +3911,155 @@
     });
   });
 
-  document.querySelectorAll('.stage-tab').forEach(btn => {
+  document.querySelectorAll('[data-app-mode]').forEach(btn => {
     btn.addEventListener('click', () => {
+      const mode = btn.dataset.appMode;
+      if (mode === 'play' && state.appMode === 'practice' && personalStudio.returnToPlay()) return;
+      if (mode === 'practice' && state.appMode === 'play' && personalStudio.practiceCurrentChange()) return;
+      switchAppMode(mode);
+    });
+  });
+
+  document.getElementById('openLibraryModalBtn')?.addEventListener('click', () => {
+    personalStudio.openLibrary(state.appMode === 'practice' && personalStudio.practiceItem?.kind === 'lick' ? 'licks' : 'songs');
+  });
+
+  document.getElementById('backToMyPathBtn')?.addEventListener('click', () => {
+    switchAppMode('path');
+  });
+
+  document.querySelectorAll('[data-lab-stage]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      closeWorkoutView();
       stopLickPlayback();
-      state.stage = btn.dataset.stage;
+      songWorkbench.stop();
+      state.stage = btn.dataset.labStage;
+      state.lastLabStage = state.stage;
       state.selectedTriadIdx = null;
       state.activePresetKey = null;
-      if (state.stage === 'licks') {
-        applyActiveLickSetup();
-      }
       saveState();
       renderAll();
     });
   });
 
-  document.getElementById('toggleSidebarBtn').addEventListener('click', () => {
+  async function runSpeakerTest() {
+    const diag = await playSpeakerTestChord();
+    const khz = diag.sampleRate ? `${Math.round(diag.sampleRate / 100) / 10}kHz` : 'WebAudio';
+    if (diag.state === 'running' && diag.outputLevel > 0.005) {
+      document.getElementById('liveNoteReadout').textContent =
+        `🔊 Audio Signal Active (${khz}) — If silent, check if this browser tab/pane is muted or open in Chrome/Safari`;
+    } else {
+      document.getElementById('liveNoteReadout').textContent =
+        `⚠️ Browser audio state: ${diag.state} — Try opening http://127.0.0.1:5179/ in Chrome or Safari`;
+    }
+  }
+  document.getElementById('speakerTestBtn')?.addEventListener('click', runSpeakerTest);
+  document.getElementById('guideTestAudioBtn')?.addEventListener('click', runSpeakerTest);
+
+  // Unlock AudioContext on first user interaction anywhere on the page
+  window.addEventListener('pointerdown', () => { ensureAudioReady(); }, { once: true });
+
+  // Live Speaker Output Signal Meter loop
+  function tickSpeakerMeter() {
+    const fill = document.getElementById('speakerOutMeterFill');
+    if (fill) {
+      const level = getOutputLevel();
+      fill.style.width = `${Math.min(100, Math.round(level * 220))}%`;
+    }
+    requestAnimationFrame(tickSpeakerMeter);
+  }
+  requestAnimationFrame(tickSpeakerMeter);
+
+  document.getElementById('masterVolSlider')?.addEventListener('input', e => {
+    ensureAudioReady();
+    state.masterVolume = Number(e.target.value);
+    setMasterVolume(state.masterVolume / 100);
+    songWorkbench.syncAudioVolume();
+    saveState();
+    syncStageVisibility();
+  });
+
+  document.getElementById('speakerMuteBtn')?.addEventListener('click', () => {
+    ensureAudioReady();
+    setAudioMuted(!isAudioMuted());
+    songWorkbench.syncAudioVolume();
+    syncStageVisibility();
+  });
+
+  document.getElementById('toggleGuideBtn')?.addEventListener('click', () => {
+    state.guideDismissed = !state.guideDismissed;
+    saveState();
+    syncStageVisibility();
+  });
+
+  document.getElementById('dismissGuideBtn')?.addEventListener('click', () => {
+    state.guideDismissed = true;
+    saveState();
+    syncStageVisibility();
+  });
+
+  document.getElementById('songReturnBtn')?.addEventListener('click', () => {
+    const ctx = state.returnToSongContext;
+    state.returnToSongContext = null;
+    state.stage = 'songs';
+    if (ctx?.songId) {
+      songWorkbench.selectSong(ctx.songId);
+    } else {
+      songWorkbench.syncFretboardToActiveBar();
+    }
+    saveState();
+    renderAll();
+    const ws = document.querySelector('.detail-workspace');
+    if (ws) ws.scrollTop = 0;
+  });
+
+  document.getElementById('lapZoomBtn').addEventListener('click', () => {
+    const currIdx = LAP_ZOOM_LEVELS.indexOf(Number(state.lapZoom));
+    const nextIdx = (currIdx + 1) % LAP_ZOOM_LEVELS.length;
+    state.lapZoom = LAP_ZOOM_LEVELS[nextIdx];
+    saveState();
+    syncStageVisibility();
+  });
+
+  function toggleSidebar() {
     state.sidebarCollapsed = !state.sidebarCollapsed;
     saveState();
     syncStageVisibility();
+  }
+  document.getElementById('studyDeskLibraryBtn')?.addEventListener('click', toggleSidebar);
+
+  document.getElementById('toggleTransportBtn').addEventListener('click', () => {
+    state.transportCollapsed = !state.transportCollapsed;
+    saveState();
+    syncStageVisibility();
+  });
+
+  document.getElementById('quickPlayBtn')?.addEventListener('click', () => {
+    ensureAudioReady();
+    if (state.stage === 'songs') {
+      if (songWorkbench.isPlaying && !songWorkbench.isPaused) songWorkbench.stop();
+      else songWorkbench.play();
+      syncPauseButtons();
+      return;
+    }
+    if (state.stage === 'licks') {
+      if (state.isPlayingLick) stopLickPlayback(true);
+      else playActiveLick(1.0, 0);
+      syncPauseButtons();
+      return;
+    }
+    document.getElementById('playBtn')?.click();
+  });
+
+  document.getElementById('quickPauseBtn')?.addEventListener('click', () => {
+    ensureAudioReady();
+    togglePause();
+  });
+
+  document.getElementById('quickStrumBtn').addEventListener('click', () => {
+    ensureAudioReady();
+    const model = getStageFretboardModel(state);
+    strumNotes(model.playableVoicing);
   });
 
   document.getElementById('navScopeStageBtn').addEventListener('click', () => {
@@ -3324,11 +4110,36 @@
 
   document.getElementById('pauseBtn').addEventListener('click', togglePause);
 
-  // Spacebar shortcut for Pause / Resume (unless typing in the search input)
+  // A single key for a playing detour. Never intercept typing or a system shortcut.
   window.addEventListener('keydown', e => {
-    if (e.code === 'Space' && document.activeElement && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'SELECT') {
+    if (e.key?.toLowerCase() !== 'm' || e.repeat || e.isComposing || e.defaultPrevented ||
+        e.metaKey || e.ctrlKey || e.altKey || e.shiftKey ||
+        !document.getElementById('libraryModal').hidden ||
+        document.activeElement?.matches('textarea, select, input:not([type="range"])') ||
+        document.activeElement?.isContentEditable) return;
+    if (state.appMode === 'play') {
+      const wasPlaying = songWorkbench.isPlaying && !songWorkbench.isPaused;
+      if (!personalStudio.practiceCurrentChange()) return;
+      if (wasPlaying) personalStudio.startPractice();
+    } else if (state.appMode === 'practice' && document.getElementById('returnCountInBtn')) {
+      personalStudio.returnToPlay(true);
+    } else return;
+    e.preventDefault();
+  });
+
+  // Spacebar shortcut for Pause / Resume (unless typing in an input/textarea or focused on a button/select)
+  window.addEventListener('keydown', e => {
+    const active = document.activeElement;
+    const tag = active?.tagName;
+    if (
+      e.code === 'Space' && !e.repeat && document.getElementById('libraryModal').hidden &&
+      !['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag) &&
+      !active?.isContentEditable
+    ) {
       e.preventDefault();
-      togglePause();
+      if (state.appMode === 'practice' && !personalStudio.practicePlaying) personalStudio.startPractice();
+      else if (state.appMode === 'play' && !songWorkbench.isPlaying) document.getElementById('playStagePlayBtn')?.click();
+      else togglePause();
     }
   });
 
@@ -3421,6 +4232,8 @@
     state.activePresetKey = null;
     saveState();
     renderAll();
+    const ws = document.querySelector('.detail-workspace');
+    if (ws) ws.scrollTop = 0;
   });
 
   document.getElementById('anchorDownBtn').addEventListener('click', () => {
@@ -3471,12 +4284,28 @@
     renderFretboard();
   });
 
+  document.getElementById('modeFocusGripBtn')?.addEventListener('click', () => {
+    state.focusGripOnly = true;
+    syncDotTextButtons();
+    saveState();
+    renderFretboard();
+  });
+
+  document.getElementById('modeFullNeckBtn')?.addEventListener('click', () => {
+    state.focusGripOnly = false;
+    syncDotTextButtons();
+    saveState();
+    renderFretboard();
+  });
+
   document.getElementById('strumBtn').addEventListener('click', () => {
+    ensureAudioReady();
     const model = getStageFretboardModel(state);
     strumNotes(model.playableVoicing);
   });
 
   document.getElementById('arpBtn').addEventListener('click', () => {
+    ensureAudioReady();
     const model = getStageFretboardModel(state);
     const notesToArpeggiate =
       state.stage === 'caged' && state.cagedShape !== 'all' && model.notes.length
@@ -3486,6 +4315,9 @@
   });
 
   document.getElementById('playBtn').addEventListener('click', () => {
+    ensureAudioReady();
+    stopLickPlayback(true);
+    songWorkbench.stop();
     state.isPlaying = !state.isPlaying;
     state.isPaused = false;
     state.pausedLitNotes = [];
@@ -3527,14 +4359,21 @@
     }
   });
 
-  document.getElementById('micBtn').addEventListener('click', async () => {
-    const btn = document.getElementById('micBtn');
+  async function toggleGuitarLiveInput() {
     try {
-      const active = await guitarInput.toggleMic();
-      btn.classList.toggle('mic-live', active);
-      btn.textContent = active ? '🎙️ Live' : '🎙️';
+      await guitarInput.toggle();
     } catch (_) {
-      document.getElementById('liveNoteReadout').textContent = 'Mic permission denied';
+      document.getElementById('liveNoteReadout').textContent = 'Audio input permission denied — allow mic/Spark 2 USB access';
+    }
+  }
+
+  document.getElementById('micBtn').addEventListener('click', toggleGuitarLiveInput);
+  document.getElementById('sparkLiveBtn')?.addEventListener('click', toggleGuitarLiveInput);
+  document.getElementById('audioInputSelect')?.addEventListener('change', async e => {
+    try {
+      await guitarInput.setDeviceId(e.target.value);
+    } catch (_) {
+      document.getElementById('liveNoteReadout').textContent = 'Could not switch audio input device';
     }
   });
 
@@ -3556,11 +4395,21 @@
         document.getElementById('anchorReadout').textContent = `Fret ${state.voiceAnchorFret}`;
       }
       const midi = STRING_MIDI[s] + f;
-      playCleanGuitarNote(midi, 0, 2.2, 0.24, { s, f });
+      ensureAudioReady();
+      playCleanGuitarNote(midi, 0, 2.2, 0.24, { s, f, fromClick: true });
       renderAll();
     }
   });
 
+  if (personalStudio.missingSource() && state.appMode !== 'lab') {
+    state.appMode = 'play';
+    state.stage = 'songs';
+  } else if (state.appMode === 'play') {
+    songWorkbench.selectSong(masteryStore.profile.activeSongId);
+  } else if (state.appMode === 'practice') {
+    personalStudio.ensurePracticeItem();
+    personalStudio.syncFretboardToPractice();
+  }
   renderAll();
 </script>
 </body>

@@ -37,7 +37,7 @@ export class StyleMirrorEngine {
       high: 0        // Frets 13-15
     };
 
-    this.stringCounts = [0, 0, 0, 0, 0, 0]; // 0=E4 .. 5=E2
+    this.stringCounts = [0, 0, 0, 0, 0, 0]; // 0=1e .. 5=6E
     this.fretShifts = [];
 
     this.melodicSteps = {

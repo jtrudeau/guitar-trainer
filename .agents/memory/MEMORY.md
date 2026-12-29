@@ -1,1 +1,0 @@
-- [Workbench design direction](workbench-design-direction.md) — redesigns must improve the working hierarchy, not merely recolor the existing interface.

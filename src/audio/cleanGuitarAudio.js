@@ -1,29 +1,132 @@
 // @ts-check
+import { nearestNote, playSample, recorded, releaseSamples } from './instruments/sampler.js';
+import { startReentry } from './reentry.js';
 import { STRING_MIDI, QUALITIES, ALL_INTERVAL_NAMES } from '../theory/fretboardSolver.js';
 
 let audioCtx = null;
 let cabinetConvolver = null;
 let dryBus = null;
+let synthBus = null;
+const synthVoices = new Set();
+function startSynth(source, time) {
+  synthVoices.add(source);
+  source.onended = () => synthVoices.delete(source);
+  source.start(time);
+}
 let wetBus = null;
+let masterGain = null;
+let masterCompressor = null;
+let outputAnalyser = null;
+let outputMeterBuf = null;
+let masterVolume = 0.85; // 0..1 UI scale
+let audioMuted = false;
 let visualNoteListener = null;
 let scheduledVisualTimers = [];
+
+function applyMasterGain() {
+  if (!masterGain || !audioCtx) return;
+  // Scale 0..1 UI slider into a warm, speaker-friendly gain curve (up to 1.45x before soft limiter)
+  const target = audioMuted ? 0.0001 : Math.max(0.0001, masterVolume * 1.45);
+  try {
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.setValueAtTime(target, audioCtx.currentTime);
+  } catch (_) {
+    masterGain.gain.value = target;
+  }
+}
+
+export function setMasterVolume(vol01) {
+  masterVolume = Math.max(0, Math.min(1, Number(vol01)));
+  if (masterVolume > 0 && audioMuted) audioMuted = false;
+  applyMasterGain();
+  return masterVolume;
+}
+
+export function getMasterVolume() {
+  return masterVolume;
+}
+
+export function setAudioMuted(muted) {
+  audioMuted = Boolean(muted);
+  applyMasterGain();
+  return audioMuted;
+}
+
+export function isAudioMuted() {
+  return audioMuted;
+}
+
+/**
+ * Measures real-time PCM output peak right before audioCtx.destination (0..1).
+ * Proves mathematically whether WebAudio is generating sound samples to the OS.
+ */
+export function getOutputLevel() {
+  if (!outputAnalyser || !outputMeterBuf || !audioCtx || audioCtx.state !== 'running') return 0;
+  outputAnalyser.getFloatTimeDomainData(outputMeterBuf);
+  let peak = 0;
+  for (let i = 0; i < outputMeterBuf.length; i++) {
+    const abs = Math.abs(outputMeterBuf[i]);
+    if (abs > peak) peak = abs;
+  }
+  return Math.min(1, peak);
+}
+
+export function getAudioStatus() {
+  if (!audioCtx) {
+    return {
+      initialized: false,
+      state: 'uninitialized',
+      sampleRate: 0,
+      volume: masterVolume,
+      muted: audioMuted,
+      outputLevel: 0
+    };
+  }
+  return {
+    initialized: true,
+    state: audioCtx.state,
+    sampleRate: audioCtx.sampleRate,
+    volume: masterVolume,
+    muted: audioMuted,
+    outputLevel: getOutputLevel()
+  };
+}
+
+/**
+ * Unlocks/resumes WebAudio inside a direct user click gesture and returns a Promise
+ * that resolves once AudioContext is running (or fails cleanly if blocked).
+ */
+export async function ensureAudioReady() {
+  const ctx = initAudio();
+  if (ctx.state === 'suspended') {
+    try {
+      await ctx.resume();
+    } catch (_) {}
+  }
+  applyMasterGain();
+  return ctx;
+}
 
 export function setVisualNoteListener(fn) {
   visualNoteListener = fn;
 }
 
 export function clearScheduledAudioTimers() {
+  releaseSamples();
+  for (const voice of synthVoices) voice.stop();
+  synthVoices.clear();
   scheduledVisualTimers.forEach(id => clearTimeout(id));
   scheduledVisualTimers = [];
 }
 
-export function triggerVisualNote({ s, f, midi, duration = 1.6 }) {
+export function triggerVisualNote({ s, f, midi, duration = 1.6, fromClick = false }) {
   if (visualNoteListener) {
     visualNoteListener({
       s,
       f,
       midi,
       duration,
+      fromClick: Boolean(fromClick),
       startedAt: performance.now()
     });
   }
@@ -50,23 +153,115 @@ export function initAudio() {
     const AudioContextClass = window.AudioContext || window['webkitAudioContext'];
     audioCtx = new AudioContextClass();
 
+    masterCompressor = audioCtx.createDynamicsCompressor();
+    masterCompressor.threshold.value = -14;
+    masterCompressor.knee.value = 18;
+    masterCompressor.ratio.value = 4;
+    masterCompressor.attack.value = 0.004;
+    masterCompressor.release.value = 0.14;
+
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = audioMuted ? 0.0001 : Math.max(0.0001, masterVolume * 1.45);
+
     dryBus = audioCtx.createGain();
-    dryBus.gain.value = 0.85;
+    dryBus.gain.value = 0.92;
+    // Match the oscillator bank to the quieter recorded instruments.
+    // Count-in and imported recordings have their own volume path.
+    synthBus = audioCtx.createGain();
+    synthBus.gain.value = .53;
+    synthBus.connect(dryBus);
 
     wetBus = audioCtx.createGain();
-    wetBus.gain.value = 0.24;
+    wetBus.gain.value = 0.22;
 
     cabinetConvolver = audioCtx.createConvolver();
     cabinetConvolver.buffer = createCabinetImpulse(audioCtx);
 
-    dryBus.connect(audioCtx.destination);
+    outputAnalyser = audioCtx.createAnalyser();
+    outputAnalyser.fftSize = 512;
+    outputMeterBuf = new Float32Array(outputAnalyser.fftSize);
+
+    dryBus.connect(masterGain);
     cabinetConvolver.connect(wetBus);
-    wetBus.connect(audioCtx.destination);
+    wetBus.connect(masterGain);
+    masterGain.connect(masterCompressor);
+    masterCompressor.connect(outputAnalyser);
+    outputAnalyser.connect(audioCtx.destination);
   }
   if (audioCtx.state === 'suspended') {
-    audioCtx.resume();
+    audioCtx.resume().catch(() => {});
   }
   return audioCtx;
+}
+
+/**
+ * Builds a tiny PCM WAV data URI for a warm guitar-like test chime so even if
+ * a browser/webview behaves oddly with WebAudio, we can also test standard HTML5 <audio>.
+ */
+function playHtmlAudioFallbackPing() {
+  try {
+    const sampleRate = 22050;
+    const dur = 0.55;
+    const count = Math.floor(sampleRate * dur);
+    const buffer = new ArrayBuffer(44 + count * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, s) => { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); };
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + count * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, count * 2, true);
+    for (let i = 0; i < count; i++) {
+      const t = i / sampleRate;
+      const env = Math.min(1, t / 0.01) * Math.exp(-t * 5.5);
+      // Warm G4 + B4 + D5 triad chime
+      const s =
+        0.35 * Math.sin(2 * Math.PI * 392.0 * t) +
+        0.25 * Math.sin(2 * Math.PI * 493.88 * t) +
+        0.25 * Math.sin(2 * Math.PI * 587.33 * t);
+      const val = Math.max(-1, Math.min(1, s * env * masterVolume));
+      view.setInt16(44 + i * 2, Math.round(val * 32767), true);
+    }
+    const blob = new Blob([buffer], { type: 'audio/wav' });
+    const url = URL.createObjectURL(blob);
+    const el = new Audio(url);
+    el.volume = audioMuted ? 0 : Math.max(0.1, masterVolume);
+    el.onended = () => URL.revokeObjectURL(url);
+    el.play().catch(() => URL.revokeObjectURL(url));
+  } catch (_) {}
+}
+
+/**
+ * Plays a warm, unmistakable 6-string test chord through the speakers
+ * after awaiting AudioContext unlock, and returns live output diagnostics.
+ */
+export async function playSpeakerTestChord() {
+  const ctx = await ensureAudioReady();
+  const testVoicing = [
+    { s: 5, f: 3 }, // G2
+    { s: 4, f: 2 }, // B2
+    { s: 3, f: 0 }, // D3
+    { s: 2, f: 2 }, // A3 (9th)
+    { s: 1, f: 3 }, // D4
+    { s: 0, f: 3 }  // G4
+  ];
+  strumNotes(testVoicing, 2.2, 0.30, 0.02);
+  if (ctx.state !== 'running') {
+    playHtmlAudioFallbackPing();
+  }
+  return new Promise(resolve => {
+    setTimeout(() => {
+      resolve(getAudioStatus());
+    }, 180);
+  });
 }
 
 /**
@@ -79,16 +274,19 @@ export function playCleanGuitarNote(midi, delaySec = 0, duration = 2.4, gainLeve
   const freq = 440 * Math.pow(2, (midi - 69) / 12);
 
   if (coord && typeof coord.s === 'number' && typeof coord.f === 'number') {
+    const fromClick = Boolean(coord.fromClick);
     if (delaySec <= 0.005) {
-      triggerVisualNote({ s: coord.s, f: coord.f, midi, duration });
+      triggerVisualNote({ s: coord.s, f: coord.f, midi, duration, fromClick });
     } else {
       const tid = setTimeout(() => {
-        triggerVisualNote({ s: coord.s, f: coord.f, midi, duration });
+        triggerVisualNote({ s: coord.s, f: coord.f, midi, duration, fromClick });
       }, Math.round(delaySec * 1000));
       scheduledVisualTimers.push(tid);
     }
   }
 
+  if (recorded() && playSample(ctx, dryBus, nearestNote('g', midi, coord?.s), now,
+    duration, gainLevel * 1.55)) return;
   const sampleRate = ctx.sampleRate;
   const totalSamples = Math.floor(sampleRate * duration);
   const ksBuffer = ctx.createBuffer(1, totalSamples, sampleRate);
@@ -135,17 +333,21 @@ export function playCleanGuitarNote(midi, delaySec = 0, duration = 2.4, gainLeve
   const harmGain = ctx.createGain();
   harmGain.gain.value = 0.16;
 
+  const safeDur = Math.max(0.18, Number(duration) || 1.2);
+  const decayMid = Math.min(0.55, safeDur * 0.55);
+
   const filter = ctx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(3200, now);
-  filter.frequency.exponentialRampToValueAtTime(880, now + 0.48);
-  filter.Q.value = 1.15;
+  filter.frequency.setValueAtTime(3800, now);
+  filter.frequency.exponentialRampToValueAtTime(1150, now + decayMid);
+  filter.Q.value = 1.05;
 
+  const boostedGain = Math.min(0.65, gainLevel * 1.35);
   const noteGain = ctx.createGain();
   noteGain.gain.setValueAtTime(0.0001, now);
-  noteGain.gain.linearRampToValueAtTime(gainLevel, now + 0.006);
-  noteGain.gain.exponentialRampToValueAtTime(gainLevel * 0.42, now + 0.52);
-  noteGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  noteGain.gain.linearRampToValueAtTime(boostedGain, now + 0.005);
+  noteGain.gain.exponentialRampToValueAtTime(Math.max(0.001, boostedGain * 0.48), now + decayMid);
+  noteGain.gain.exponentialRampToValueAtTime(0.0001, now + safeDur);
 
   ksSource.connect(ksGain);
   ksGain.connect(filter);
@@ -155,16 +357,16 @@ export function playCleanGuitarNote(midi, delaySec = 0, duration = 2.4, gainLeve
   harmGain.connect(filter);
 
   filter.connect(noteGain);
-  noteGain.connect(dryBus);
+  noteGain.connect(synthBus);
   noteGain.connect(cabinetConvolver);
 
-  ksSource.start(now);
-  bodyOsc.start(now);
-  harmonicOsc.start(now);
+  startSynth(ksSource, now);
+  startSynth(bodyOsc, now);
+  startSynth(harmonicOsc, now);
 
-  ksSource.stop(now + duration);
-  bodyOsc.stop(now + duration);
-  harmonicOsc.stop(now + duration);
+  ksSource.stop(now + safeDur + 0.02);
+  bodyOsc.stop(now + safeDur + 0.02);
+  harmonicOsc.stop(now + safeDur + 0.02);
 }
 
 /**
@@ -173,6 +375,8 @@ export function playCleanGuitarNote(midi, delaySec = 0, duration = 2.4, gainLeve
 function playKick(delaySec = 0, gainVal = 0.34) {
   const ctx = initAudio();
   const now = ctx.currentTime + delaySec;
+  if (playSample(ctx, dryBus, { key: gainVal >= .30 ? 'kick-medium' : 'kick-soft' },
+    now, .72, gainVal * 1.12)) return;
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = 'sine';
@@ -181,8 +385,8 @@ function playKick(delaySec = 0, gainVal = 0.34) {
   g.gain.setValueAtTime(gainVal, now);
   g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
   osc.connect(g);
-  g.connect(dryBus);
-  osc.start(now);
+  g.connect(synthBus);
+  startSynth(osc, now);
   osc.stop(now + 0.25);
 }
 
@@ -190,6 +394,10 @@ function playRimSnare(delaySec = 0, isRim = true, gainVal = 0.18) {
   const ctx = initAudio();
   const now = ctx.currentTime + delaySec;
 
+  const hit = isRim ? 'rim' : 'snare';
+  const strength = gainVal >= .19 ? 'medium' : 'soft';
+  if (playSample(ctx, dryBus, { key: hit + '-' + strength }, now + .009, .82,
+    gainVal * (isRim ? 1.45 : 1.12))) return;
   const osc = ctx.createOscillator();
   const oscGain = ctx.createGain();
   osc.type = 'triangle';
@@ -198,8 +406,8 @@ function playRimSnare(delaySec = 0, isRim = true, gainVal = 0.18) {
   oscGain.gain.setValueAtTime(gainVal, now);
   oscGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
   osc.connect(oscGain);
-  oscGain.connect(dryBus);
-  osc.start(now);
+  oscGain.connect(synthBus);
+  startSynth(osc, now);
   osc.stop(now + 0.08);
 
   const len = Math.floor(ctx.sampleRate * (isRim ? 0.045 : 0.12));
@@ -216,13 +424,16 @@ function playRimSnare(delaySec = 0, isRim = true, gainVal = 0.18) {
   nGain.gain.value = gainVal * 0.7;
   noise.connect(filter);
   filter.connect(nGain);
-  nGain.connect(dryBus);
-  noise.start(now);
+  nGain.connect(synthBus);
+  startSynth(noise, now);
 }
 
 function playHiHat(delaySec = 0, duration = 0.045, gainVal = 0.065) {
   const ctx = initAudio();
   const now = ctx.currentTime + delaySec;
+  const pedal = duration <= .035;
+  const key = (pedal ? 'pedal' : 'hat') + (gainVal >= .058 ? '-medium' : '-soft');
+  if (playSample(ctx, dryBus, { key }, now, duration * 7, gainVal * (pedal ? 1 : 2.15))) return;
   const len = Math.floor(ctx.sampleRate * duration);
   const buf = ctx.createBuffer(1, len, ctx.sampleRate);
   const data = buf.getChannelData(0);
@@ -242,8 +453,8 @@ function playHiHat(delaySec = 0, duration = 0.045, gainVal = 0.065) {
 
   src.connect(hp);
   hp.connect(g);
-  g.connect(dryBus);
-  src.start(now);
+  g.connect(synthBus);
+  startSynth(src, now);
 }
 
 function playBassNote(midi, delaySec = 0, duration = 0.8, gainVal = 0.24, coord = null) {
@@ -258,6 +469,11 @@ function playBassNote(midi, delaySec = 0, duration = 0.8, gainVal = 0.24, coord 
     scheduledVisualTimers.push(tid);
   }
 
+  // Generated backing sits one octave below the original oscillator voicing.
+  // Fretboard exercises with a string coordinate retain the exact written pitch.
+  const bassMidi = coord ? midi : midi - 12;
+  if (recorded() && playSample(ctx, dryBus, nearestNote('b', bassMidi), now,
+    duration, gainVal * 1.25)) return;
   const osc = ctx.createOscillator();
   const sub = ctx.createOscillator();
   osc.type = 'triangle';
@@ -279,16 +495,16 @@ function playBassNote(midi, delaySec = 0, duration = 0.8, gainVal = 0.24, coord 
   osc.connect(lp);
   sub.connect(lp);
   lp.connect(g);
-  g.connect(dryBus);
+  g.connect(synthBus);
 
-  osc.start(now);
-  sub.start(now);
+  startSynth(osc, now);
+  startSynth(sub, now);
   osc.stop(now + duration);
   sub.stop(now + duration);
 }
 
 /**
- * Strums the playable voicing (1 note per string from lowest string to highest E4),
+ * Strums the playable voicing (1 note per string from lowest string to highest 1e),
  * lighting up each string sequentially.
  */
 export function strumNotes(playableVoicing, duration = 2.4, gain = 0.19, delayOffset = 0) {
@@ -297,16 +513,16 @@ export function strumNotes(playableVoicing, duration = 2.4, gain = 0.19, delayOf
   ordered.forEach((n, idx) => {
     playCleanGuitarNote(
       STRING_MIDI[n.s] + n.f,
-      delayOffset + idx * 0.042,
+      delayOffset + idx * (recorded() ? .016 : .042),
       duration,
-      gain,
+      recorded() && idx === 0 ? gain * .90 : gain,
       { s: n.s, f: n.f }
     );
   });
 }
 
 /**
- * Arpeggiates notes from lowest pitch string up to thin E4 and back down,
+ * Arpeggiates notes from lowest pitch string up to thin 1e and back down,
  * supporting both 1-note-per-string voicings and full CAGED box arpeggios.
  */
 export function arpeggiateNotes(notes, stepDelay = 0.20) {
@@ -334,13 +550,151 @@ export function playMetronomeClick(isDownbeat, delaySec = 0) {
   const osc = ctx.createOscillator();
   const g = ctx.createGain();
   osc.type = 'sine';
-  osc.frequency.setValueAtTime(isDownbeat ? 880 : 580, now);
-  g.gain.setValueAtTime(0.05, now);
-  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.045);
+  osc.frequency.setValueAtTime(isDownbeat ? 980 : 640, now);
+  g.gain.setValueAtTime(isDownbeat ? 0.14 : 0.09, now);
+  g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
   osc.connect(g);
   g.connect(dryBus);
   osc.start(now);
-  osc.stop(now + 0.05);
+  osc.stop(now + 0.06);
+}
+
+/**
+ * Plays a crisp 4-beat (or N-beat) wooden stick count-in before a song/lick/groove starts
+ * so the player has time to move their hands from trackpad to guitar neck.
+ * Returns a cancel() function to abort cleanly if Stop is pressed mid-count-in.
+ */
+export function startReturnCountIn(options) {
+  const ctx = initAudio();
+  return startReentry({ ...options, ctx, destination: dryBus });
+}
+
+export function startCountIn({ beats = 4, bpm = 80, onBeat, onDone }) {
+  ensureAudioReady();
+  const beatMs = Math.round((60 / Math.max(30, bpm)) * 1000);
+  const timers = [];
+  let cancelled = false;
+
+  for (let b = 0; b < beats; b++) {
+    const tid = setTimeout(() => {
+      if (cancelled) return;
+      playMetronomeClick(b === 0, 0);
+      if (onBeat) onBeat(b + 1, beats);
+    }, b * beatMs);
+    timers.push(tid);
+  }
+
+  const endTid = setTimeout(() => {
+    if (cancelled) return;
+    if (onDone) onDone();
+  }, beats * beatMs);
+  timers.push(endTid);
+
+  return function cancelCountIn() {
+    cancelled = true;
+    timers.forEach(id => clearTimeout(id));
+  };
+}
+
+/**
+ * Clean Band-Only Backing Beat (Drums + Warm Bass ONLY — no competing synth guitar!)
+ * Used in Song Workbench so the song's TAB/lead guitar stands out clearly and can be muted independently.
+ */
+export function playBandBackingBeat({
+  beatIdx,
+  barIndex = 0,
+  beatsPerChord = 4,
+  groovePattern = 'neosoul',
+  chord,
+  playableVoicing,
+  bpm = 88,
+  drumsEnabled = true
+}) {
+  const beatSec = 60 / Math.max(25, bpm);
+  const swingEighth = beatSec * 0.58;
+  const sixteenth = beatSec * 0.25;
+  const trip = beatSec / 3;
+  const b = beatIdx % 4;
+
+  // Alternate emphasis by source bar. Returning from a drill always lands
+  // on the same accent, even when the phrase wraps to the start of a loop.
+  const response = recorded() && barIndex % 2 === 1;
+  const accent = recorded() ? [1.08, .82, .96, .85][b] : 1;
+
+  // Keep the generated root in E2..D#3, transposed down for the sampled bass.
+  const rootPc = chord?.r ?? 0;
+  const isMinor = chord?.q === 'min' || chord?.q === 'min7' || chord?.q === 'dim7';
+  const fifthPc = (rootPc + (chord?.q === 'dim7' ? 6 : 7)) % 12;
+  const thirdPc = (rootPc + (isMinor ? 3 : 4)) % 12;
+
+  const toBassMidi = pc => {
+    let m = 36 + pc;
+    if (m < 40) m += 12;
+    if (m > 53) m -= 12;
+    return m;
+  };
+  const rootMidi = toBassMidi(rootPc);
+  const fifthMidi = toBassMidi(fifthPc);
+  const thirdMidi = toBassMidi(thirdPc);
+
+  if (groovePattern === 'blues') {
+    if (drumsEnabled) {
+      playHiHat(0, 0.05, 0.065 * accent);
+      playHiHat(trip * 2, 0.04, response && b === 3 ? .034 : 0.05);
+      if (b === 0 || b === 2) playKick(0, 0.34);
+      if (b === 1 || b === 3) playRimSnare(0, false, 0.19);
+    }
+    const bassNote = b === 0 ? rootMidi : b === 1 ? thirdMidi : b === 2 ? fifthMidi : rootMidi;
+    playBassNote(bassNote, 0, beatSec * (response && b === 3 ? .62 : .9), .28 * accent, null);
+    return;
+  }
+
+  if (groovePattern === 'travis') {
+    if (drumsEnabled) {
+      if (b === 0 || b === 2) playKick(0, 0.24);
+      if (b === 1 || b === 3) playRimSnare(0, true, 0.14);
+      playHiHat(0, 0.035, 0.045 * accent);
+    }
+    playBassNote(b % 2 === 0 ? rootMidi : fifthMidi, 0, beatSec * 0.85, 0.27 * accent, null);
+    return;
+  }
+
+  if (groovePattern === 'ambient') {
+    if (drumsEnabled && b === 0) playKick(0, 0.26);
+    if (drumsEnabled && b === 2) playRimSnare(0, true, 0.12);
+    if (b === 0) playBassNote(rootMidi, 0, beatSec * beatsPerChord * 0.9, 0.28, null);
+    else if (b === 2) playBassNote(fifthMidi, 0, beatSec * 1.5, 0.22, null);
+    return;
+  }
+
+  if (groovePattern === 'funk') {
+    if (drumsEnabled) {
+      for (let sub = 0; sub < 4; sub++) {
+        playHiHat(sub * sixteenth, sub === 2 ? 0.05 : 0.03, sub % 2 === 0 ? 0.06 : 0.03);
+      }
+      if (b === 0) playKick(0, 0.36);
+      if (b === 1 || b === 3) playRimSnare(0, false, 0.2);
+      if (b === 2) playKick(sixteenth, 0.26);
+    }
+    if (b === 0) playBassNote(rootMidi, 0, beatSec * 0.75, 0.28, null);
+    else if (b === 2) playBassNote(fifthMidi, 0, beatSec * 0.65, 0.24, null);
+    return;
+  }
+
+  // Default warm pocket groove (neosoul / comp / jazz / etc.)
+  if (drumsEnabled) {
+    playHiHat(0, .04, .06 * accent);
+    if (!(response && b === 3)) playHiHat(swingEighth, .045, .045 * accent);
+    if (b === 0) playKick(0, 0.35);
+    else if (b === 1) {
+      playRimSnare(0, true, recorded() ? .17 : .2);
+      if (!response) playKick(swingEighth, .24);
+    } else if (b === 2) playKick(swingEighth * 0.45, 0.24);
+    else if (b === 3) playRimSnare(0, true, 0.21);
+  }
+  if (b === 0) playBassNote(rootMidi, 0, beatSec * 1.6, 0.28, null);
+  else if (b === 2) playBassNote(fifthMidi, recorded() ? swingEighth * .45 : swingEighth * .6,
+    beatSec * (response ? .72 : 1), .23, null);
 }
 
 /**
@@ -435,8 +789,8 @@ export function playGrooveStep({
 
   const voicing = playableVoicing && playableVoicing.length ? playableVoicing : [];
   const orderedLowToHigh = [...voicing].sort((a, b) => b.s - a.s);
-  const upperStrings = orderedLowToHigh.filter(n => n.s <= 2); // G3, B3, E4 thin strings
-  const midStrings = orderedLowToHigh.filter(n => n.s >= 1 && n.s <= 3); // D3, G3, B3
+  const upperStrings = orderedLowToHigh.filter(n => n.s <= 2); // 3G, 2B, 1e thin strings
+  const midStrings = orderedLowToHigh.filter(n => n.s >= 1 && n.s <= 3); // 4D, 3G, 2B
   const targetTreble = upperStrings.length ? upperStrings : orderedLowToHigh.slice(-3);
 
   const { rootNote, thirdNote, fifthNote, colorNote } = resolveInRangeGrooveVoices(
@@ -462,7 +816,7 @@ export function playGrooveStep({
     return;
   }
 
-  // B. BEAT ARPEGGIATOR (Sweeps low-to-high E4 and back across the voicing)
+  // B. BEAT ARPEGGIATOR (Sweeps low-to-high 1e and back across the voicing)
   if (groovePattern === 'arpeggio') {
     if (drumsEnabled) playMetronomeClick(isDownbeat);
     if (orderedLowToHigh.length > 0) {

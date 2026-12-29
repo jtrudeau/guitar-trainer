@@ -2,9 +2,9 @@
 
 export const NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
-// Strings indexed 0 (High E4) to 5 (Low E2)
+// Strings indexed 0 (High 1e) to 5 (Low 6E)
 export const STRING_MIDI = [64, 59, 55, 50, 45, 40];
-export const STRING_NAMES = ['E4', 'B3', 'G3', 'D3', 'A2', 'E2'];
+export const STRING_NAMES = ['1e', '2B', '3G', '4D', '5A', '6E'];
 
 export const QUALITIES = {
   maj:  { label: 'Maj',  intervals: [0, 4, 7],     names: { 0: '1', 4: '3', 7: '5' }, scaleDefault: 'maj_pent', hasSeventh: false },
@@ -86,7 +86,7 @@ export function getChordVoicingsOnStrings(root, qualityKey, stringIndices, useSe
   const sortedStrings = [...stringIndices].sort((a, b) => b - a); // lowest pitch (highest index) first
   const voicings = [];
 
-  // 6-STRING FULL VOICINGS (All 6 Strings E2–E4)
+  // 6-STRING FULL VOICINGS (All 6 Strings 6E–1e)
   if (sortedStrings.length === 6) {
     const seenKeys = new Set();
     for (let windowStart = 0; windowStart <= 11; windowStart++) {
@@ -96,7 +96,9 @@ export function getChordVoicingsOnStrings(root, qualityKey, stringIndices, useSe
 
       for (const s of sortedStrings) {
         const candidates = [];
-        for (let f = windowStart; f <= Math.min(15, windowEnd + 1); f++) {
+        const allowOpen = windowStart <= 1;
+        for (let f = 0; f <= Math.min(15, windowEnd); f++) {
+          if (f < windowStart && !(allowOpen && f === 0)) continue;
           const pc = (STRING_MIDI[s] + f) % 12;
           const intv = (pc - root + 12) % 12;
           if (q.intervals.includes(intv)) {
@@ -132,12 +134,12 @@ export function getChordVoicingsOnStrings(root, qualityKey, stringIndices, useSe
         // Ensure 7th chords include both 3rd and 7th on at least one string
         const presentIntvs = new Set(notes.map(n => n.intv));
         if (q.hasSeventh && !presentIntvs.has(seventhInterval)) {
-          // Try swapping string 2 (G3) or 3 (D3) or 1 (B3) to a nearby 7th within windowStart..windowEnd+1
+          // Try swapping string 2 (3G) or 3 (4D) or 1 (2B) to a nearby 7th within windowStart..windowEnd+1
           for (const targetS of [2, 1, 3]) {
             const nIdx = notes.findIndex(n => n.s === targetS);
             if (nIdx === -1) continue;
             let found7 = null;
-            for (let f = Math.max(0, windowStart - 1); f <= Math.min(15, windowEnd + 1); f++) {
+            for (let f = Math.max(0, windowStart); f <= Math.min(15, windowEnd); f++) {
               const intv = ((STRING_MIDI[targetS] + f) - root + 120) % 12;
               if (intv === seventhInterval) {
                 found7 = {
@@ -159,10 +161,16 @@ export function getChordVoicingsOnStrings(root, qualityKey, stringIndices, useSe
 
         const frets = notes.map(n => n.f);
         const fretted = frets.filter(f => f > 0);
-        const span = fretted.length ? Math.max(...fretted) - Math.min(...fretted) : 0;
+        const minFretted = fretted.length ? Math.min(...fretted) : 0;
+        const span = fretted.length ? Math.max(...fretted) - minFretted : 0;
+        const notesAboveMin = notes.filter(n => n.f > minFretted);
+        const distinctHigherFrets = new Set(notesAboveMin.map(n => n.f)).size;
+        const anatomicallyPlayable =
+          span <= 3 &&
+          (notesAboveMin.length <= 3 || (notesAboveMin.length === 4 && distinctHigherFrets === 1));
         const sig = notes.map(n => `${n.s}:${n.f}`).join('|');
 
-        if (span <= 4 && !seenKeys.has(sig)) {
+        if (anatomicallyPlayable && !seenKeys.has(sig)) {
           seenKeys.add(sig);
           const avgFret = frets.reduce((a, b) => a + b, 0) / 6;
           const bassRole = notes[0].role;
@@ -317,8 +325,9 @@ export function getChordVoicingsOnStrings(root, qualityKey, stringIndices, useSe
 }
 
 /**
- * Extracts a single playable guitar voicing (at most 1 note per string, across all active strings
- * from lowest string to high E4) centered around `targetFret`.
+ * Extracts a single ergonomically playable guitar voicing (at most 1 note per string)
+ * guaranteed to fit inside a comfortable 4-fret human hand span (maxFretted - minFretted <= 3,
+ * plus optional open strings when in open position near frets 0–3).
  */
 export function extractPlayableVoicing(notes, targetFret = 5) {
   if (!notes || notes.length === 0) return [];
@@ -328,17 +337,55 @@ export function extractPlayableVoicing(notes, targetFret = 5) {
     byString.get(n.s).push(n);
   }
 
-  const chosen = [];
-  // Order from lowest-pitched string (5 = E2) to highest-pitched string (0 = E4)
-  for (let s = 5; s >= 0; s--) {
-    const candidates = byString.get(s);
-    if (!candidates || candidates.length === 0) continue;
-    const sorted = [...candidates].sort(
-      (a, b) => Math.abs(a.f - targetFret) - Math.abs(b.f - targetFret)
-    );
-    chosen.push(sorted[0]);
+  let bestVoicing = [];
+  let bestScore = -Infinity;
+
+  // Test every 4-fret hand box [winMin .. winMin + 3] across the neck
+  for (let winMin = 1; winMin <= 12; winMin++) {
+    const winMax = winMin + 3;
+    const allowOpen = winMin <= 2;
+    const winCenter = (winMin + winMax) / 2;
+
+    const candidate = [];
+    for (let s = 5; s >= 0; s--) {
+      const list = byString.get(s);
+      if (!list || list.length === 0) continue;
+      const inBox = list.filter(n => (n.f >= winMin && n.f <= winMax) || (allowOpen && n.f === 0));
+      if (inBox.length === 0) continue;
+      inBox.sort((a, b) => Math.abs(a.f - winCenter) - Math.abs(b.f - winCenter));
+      candidate.push(inBox[0]);
+    }
+
+    if (candidate.length === 0) continue;
+
+    const fretted = candidate.map(n => n.f).filter(f => f > 0);
+    const span = fretted.length > 1 ? Math.max(...fretted) - Math.min(...fretted) : 0;
+    if (span > 3) continue;
+
+    const roles = new Set(candidate.map(n => n.role || ''));
+    const hasRoot = roles.has('1');
+    const hasThird = [...roles].some(r => r.includes('3'));
+    const hasFifth = [...roles].some(r => r.includes('5'));
+    const avgFret = fretted.length
+      ? fretted.reduce((a, b) => a + b, 0) / fretted.length
+      : 0;
+
+    // Prefer fuller grips with Root + 3rd close to targetFret and compact finger span
+    const score =
+      candidate.length * 4 +
+      (hasRoot ? 3 : 0) +
+      (hasThird ? 3 : 0) +
+      (hasFifth ? 1.5 : 0) -
+      Math.abs(avgFret - targetFret) * 1.65 -
+      span * 0.45;
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestVoicing = candidate;
+    }
   }
-  return chosen;
+
+  return bestVoicing;
 }
 
 /**
@@ -529,8 +576,8 @@ export function getStageFretboardModel(state) {
 
   const q = QUALITIES[activeChord.q] || QUALITIES.maj;
 
-  // STAGE 1: Fretboard & Intervals (Foundation)
-  if (stage === 'foundation' || stage === 'licks') {
+  // STAGE 1, 5 & 6: Fretboard & Intervals, Licks, and Song X-Ray
+  if (stage === 'foundation' || stage === 'licks' || stage === 'songs') {
     const allowedStrings = stringSet === 'all' ? [0, 1, 2, 3, 4, 5] : stringSet.split(',').map(Number);
     const notes = [];
     for (const s of allowedStrings) {
@@ -540,7 +587,7 @@ export function getStageFretboardModel(state) {
         if (q.intervals.includes(intv)) {
           const role = q.names[intv] || ALL_INTERVAL_NAMES[intv];
           const roleGroup = role === '1' ? '1' : role.includes('3') ? '3' : role.includes('5') ? '5' : '7';
-          if (stage === 'licks' || !activeIntervalMask || activeIntervalMask[roleGroup] !== false) {
+          if (stage === 'licks' || stage === 'songs' || !activeIntervalMask || activeIntervalMask[roleGroup] !== false) {
             notes.push({
               s,
               f,
@@ -552,16 +599,42 @@ export function getStageFretboardModel(state) {
         }
       }
     }
-    const playableVoicing = extractPlayableVoicing(notes, voiceAnchorFret);
+    let playableVoicing = null;
+    const allDegreesActive =
+      stage !== 'foundation' ||
+      !activeIntervalMask ||
+      (activeIntervalMask['1'] !== false && activeIntervalMask['3'] !== false && activeIntervalMask['5'] !== false);
+
+    if (allDegreesActive && (allowedStrings.length === 3 || allowedStrings.length === 4 || allowedStrings.length === 6)) {
+      const realVoicings = getChordVoicingsOnStrings(activeChord.r, activeChord.q, allowedStrings, true);
+      if (realVoicings.length > 0) {
+        realVoicings.sort(
+          (a, b) => Math.abs(a.avgFret - voiceAnchorFret) - Math.abs(b.avgFret - voiceAnchorFret)
+        );
+        playableVoicing = realVoicings[0].notes;
+      }
+    }
+    if (!playableVoicing || playableVoicing.length === 0) {
+      playableVoicing = extractPlayableVoicing(notes, voiceAnchorFret);
+    }
+
+    const frettedGrip = playableVoicing.map(n => n.f).filter(f => f > 0);
+    const gripMin = frettedGrip.length ? Math.max(0, Math.min(...frettedGrip) - 1) : Math.max(0, voiceAnchorFret - 2);
+    const gripMax = frettedGrip.length ? Math.min(15, Math.max(...frettedGrip) + 1) : Math.min(15, voiceAnchorFret + 2);
+
+    const visibleNotes = stage === 'songs' && state.songEarChallenge ? [] : notes;
     return {
       activeChord,
-      notes,
+      notes: visibleNotes,
       playableVoicing,
       voicings: [],
       scaleNotes: [],
       nextVoicing: null,
       transitions: [],
-      highlightWindow: [Math.max(0, voiceAnchorFret - 2), Math.min(15, voiceAnchorFret + 2)],
+      highlightWindow:
+        stage === 'songs' && state.songEarChallenge
+          ? null
+          : [gripMin, gripMax],
       voiceChain: []
     };
   }
