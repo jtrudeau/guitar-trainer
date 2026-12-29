@@ -1030,6 +1030,7 @@
           <button class="stage-tab" data-app-mode="practice">Practice</button>
           <button class="stage-tab" data-app-mode="play">Play</button>
         </nav>
+        <button type="button" id="topbarNeckToggleBtn" class="topbar-neck-toggle" hidden title="Smoothly toggle between Zoomed frets and Full 0–15 Neck (Key: N)">🎸 Full Neck</button>
         <button type="button" id="openLibraryModalBtn" class="library-drawer-trigger" title="Browse all Songs, 14 Licks, 12 Fretboard Lab lessons, and 20-Min Workout">Library &amp; Lab</button>
         <div class="speaker-bar" id="speakerBar" title="Speaker output volume, live signal meter, and quick sound test">
           <button type="button" id="speakerMuteBtn" class="speaker-btn" aria-label="Mute or unmute speaker audio">🔊</button>
@@ -2656,7 +2657,7 @@
       renderLiveVoicingStrip();
       renderFretboard();
       if (state.appMode === 'play' && personalStudio) {
-        personalStudio.renderPlay();
+        personalStudio.syncPlayBarInPlace();
       }
     },
     onSendToVoiceLeading: ({ songId, songTitle, sectionLabel, chords, anchorFret, bpm, groovePattern }) => {
@@ -2729,6 +2730,7 @@
       renderAll();
     },
     onModeChange: mode => switchAppMode(mode),
+    onFullNeckChange: isFull => syncTopbarNeckToggle(isFull),
     onOpenLegacyLab: (stageId, lessonIdx) => {
       personalStudio.stopPractice(true);
       songWorkbench.stop();
@@ -2898,6 +2900,16 @@
   }
   refreshAudioInputSelect();
 
+  function syncTopbarNeckToggle(isFull = Boolean(personalStudio?.faFullNeck)) {
+    const btn = document.getElementById('topbarNeckToggleBtn');
+    if (!btn) return;
+    const mode = state.appMode || 'path';
+    btn.hidden = mode !== 'practice' && mode !== 'play';
+    btn.classList.toggle('is-full', isFull);
+    btn.setAttribute('aria-pressed', String(isFull));
+    btn.textContent = isFull ? '🔍 Zoomed Neck' : '🎸 Full Neck';
+  }
+
   function syncStageVisibility() {
     const mode = state.appMode || 'path';
     document.body.dataset.appMode = mode;
@@ -2906,12 +2918,16 @@
       btn.classList.toggle('active', btn.dataset.appMode === mode);
     });
 
+    syncTopbarNeckToggle();
+
     const fretboardCardEl = document.getElementById('fretboardCard');
     if (fretboardCardEl) {
-      const showFretboard =
-        (mode === 'practice' && Boolean(personalStudio?.practiceShowNeck)) ||
-        mode === 'lab' ||
-        (mode === 'play' && Boolean(personalStudio?.playShowNeck));
+      const activeSong = songWorkbench?.getActiveSong?.();
+      const playUsesLegacyNeck =
+        mode === 'play' &&
+        Boolean(personalStudio?.playShowNeck) &&
+        (!personalStudio?.playShowTab || activeSong?.kind === 'audio');
+      const showFretboard = mode === 'lab' || playUsesLegacyNeck;
       fretboardCardEl.hidden = !showFretboard;
       fretboardCardEl.classList.toggle('clean-mode', mode === 'practice' || mode === 'play');
     }
@@ -4126,6 +4142,23 @@
       personalStudio.returnToPlay(true);
     } else return;
     e.preventDefault();
+  });
+
+  document.getElementById('topbarNeckToggleBtn')?.addEventListener('click', () => {
+    personalStudio.toggleFullNeck();
+  });
+
+  // Key 'N': effortlessly toggle between Zoomed frets and Full 0–15 Neck in Practice & Play!
+  window.addEventListener('keydown', e => {
+    if (e.key?.toLowerCase() !== 'n' || e.repeat || e.isComposing || e.defaultPrevented ||
+        e.metaKey || e.ctrlKey || e.altKey || e.shiftKey ||
+        !document.getElementById('libraryModal').hidden ||
+        document.activeElement?.matches('textarea, select, input') ||
+        document.activeElement?.isContentEditable) return;
+    if (state.appMode === 'practice' || state.appMode === 'play') {
+      personalStudio.toggleFullNeck();
+      e.preventDefault();
+    }
   });
 
   // Left/Right Arrow keys: step note-by-note through the active Follow-Along TAB & 3-Lane Fretboard!

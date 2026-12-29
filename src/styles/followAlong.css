@@ -1,6 +1,5 @@
 /* ============================================================================
-   Interactive Follow-Along Studio (SVG 6-String TAB + Zoomed 3-Lane Fretboard)
-   Inspired by clear, lap-readable horizontal TAB & 3-lane geometry.
+   Interactive Follow-Along Studio (Animated SVG TAB + Zoomed ↔ Full-Neck Board)
    ============================================================================ */
 
 .fa-shell {
@@ -35,18 +34,25 @@
   line-height: 1.45;
 }
 
-/* Crisp Interactive SVG TAB */
+/* Crisp Interactive SVG TAB + Animated Playhead */
 .fa-tab-scroll {
   overflow-x: auto;
   padding-bottom: 4px;
+  scroll-behavior: smooth;
 }
 .fa-tab-svg {
   display: block;
   max-width: 100%;
   height: auto;
 }
+.fa-tab-group rect {
+  transition: fill .22s ease;
+}
 .fa-tab-step {
   cursor: pointer;
+}
+.fa-tab-step .fa-note-pill {
+  transition: fill .14s ease, stroke .14s ease;
 }
 .fa-tab-step:hover rect:first-of-type {
   fill: rgba(229, 154, 40, 0.14);
@@ -55,17 +61,86 @@
   outline: 2px solid #0f766e;
   outline-offset: 2px;
 }
+.fa-playhead-line {
+  pointer-events: none;
+  filter: drop-shadow(0 0 4px rgba(229, 154, 40, 0.55));
+}
+.fa-playhead-cap {
+  pointer-events: none;
+}
 
-/* Bottom 2-Column Split: Zoomed 3-Lane Fretboard + Now Playing & Chunk Audition */
+/* Bottom 2-Column Split (expands smoothly to full width when Full Neck is toggled!) */
 .fa-bottom-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.48fr) minmax(270px, 1fr);
   gap: 16px;
   align-items: stretch;
+  transition: grid-template-columns .35s ease;
+}
+.fa-bottom-grid:has(.fa-board-card.is-full-neck) {
+  grid-template-columns: minmax(0, 1fr);
 }
 
+/* Fretboard Header with One-Click Zoomed <-> Full Neck Switcher */
+.fa-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.fa-neck-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: #edf3f1;
+  border: 1px solid #d1ddd8;
+}
+.fa-zoom-pill {
+  padding: 5px 12px !important;
+  min-height: 28px !important;
+  border-radius: 999px !important;
+  border: 1px solid transparent !important;
+  background: transparent !important;
+  color: #3a4c46 !important;
+  font-size: .74rem !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease, box-shadow .16s ease;
+}
+.fa-zoom-pill:hover:not(.is-active) {
+  background: rgba(15, 118, 110, 0.08) !important;
+  color: #0f766e !important;
+}
+.fa-zoom-pill.is-active {
+  background: #0f766e !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 6px rgba(15, 118, 110, 0.28);
+}
+
+/* Sticky left string rail (e B G D A E) + smooth animated SVG viewport */
+.fa-board-stage {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: stretch;
+  gap: 4px;
+}
+.fa-string-rail {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 15px 0 36px;
+  text-align: center;
+  font: 700 .76rem/1 var(--font-mono);
+  color: #4b5b55;
+  user-select: none;
+}
 .fa-board-wrap {
-  overflow-x: auto;
+  overflow: hidden;
+  border-radius: 8px;
 }
 .fa-board-svg {
   display: block;
@@ -73,12 +148,42 @@
   height: auto;
   border-radius: 8px;
 }
+
+/* Pulsing amber glow on the active playing dot */
+@keyframes faAmberPulse {
+  0% { stroke-opacity: 0.98; stroke-width: 3.2px; }
+  65% { stroke-opacity: 0.35; stroke-width: 5.5px; }
+  100% { stroke-opacity: 0.95; stroke-width: 2.5px; }
+}
 .fa-neck-dot,
 .fa-ghost-dot {
   cursor: pointer;
 }
-.fa-neck-dot:hover circle {
+.fa-neck-dot .fa-dot-main {
+  transition: fill .16s ease, stroke .16s ease;
+}
+.fa-neck-dot .fa-dot-ring {
+  transition: opacity .16s ease;
+}
+.fa-neck-dot.is-playing .fa-dot-ring {
+  animation: faAmberPulse 1.05s ease-in-out infinite;
+}
+.fa-neck-dot {
+  cursor: pointer;
+  transition: opacity .22s ease;
+}
+.fa-neck-dot.is-other-group {
+  opacity: .34;
+}
+.fa-neck-dot:hover {
+  opacity: 1;
+}
+.fa-neck-dot:hover circle.fa-dot-main {
   filter: brightness(1.08);
+}
+.fa-zone-frame {
+  pointer-events: none;
+  transition: opacity .25s ease;
 }
 
 .fa-board-legend {
@@ -182,7 +287,7 @@
   color: #2c3b36;
 }
 
-/* 3-Lane Explorer Controls Bar (Chord Chips + Up & Back Down + Round Teal Play!) */
+/* 3-Lane Explorer Controls Bar */
 .fa-lanes-bar {
   display: flex;
   align-items: center;
@@ -191,25 +296,6 @@
   padding-bottom: 14px;
   margin-bottom: 10px;
   border-bottom: 1px solid #e6eeea;
-}
-.fa-round-play {
-  width: 44px !important;
-  height: 44px !important;
-  min-height: 44px !important;
-  padding: 0 !important;
-  border-radius: 999px !important;
-  background: #0f766e !important;
-  border: 1px solid #0b5c55 !important;
-  color: #ffffff !important;
-  font-size: 1rem !important;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  box-shadow: 0 3px 10px rgba(15, 118, 110, 0.28);
-}
-.fa-round-play:hover {
-  background: #0d645d !important;
 }
 .fa-pill-toggle {
   padding: 6px 12px !important;
@@ -226,7 +312,6 @@
   border-color: #0f766e !important;
   color: #0b5c55 !important;
 }
-
 .fa-chord-chips {
   display: flex;
   align-items: center;
@@ -248,7 +333,30 @@
   color: #ffffff !important;
 }
 
-/* Harmonize Practice & Play primary accent softly toward Pine Teal while preserving contrast */
+/* Top-bar quick Full Neck toggle pill (always 1 click away in Practice & Play!) */
+.topbar-neck-toggle {
+  padding: 6px 11px !important;
+  min-height: 32px !important;
+  border-radius: 999px !important;
+  border: 1px solid #c5d4ce !important;
+  background: #f4f9f7 !important;
+  color: #1c312b !important;
+  font: 600 .76rem var(--font-sans) !important;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.topbar-neck-toggle:hover {
+  border-color: #0f766e !important;
+  background: #e5f3ef !important;
+}
+.topbar-neck-toggle.is-full {
+  background: #0f766e !important;
+  border-color: #0f766e !important;
+  color: #ffffff !important;
+}
+.topbar-neck-toggle[hidden] { display: none !important; }
+
 body[data-app-mode="practice"] .practice-transport-strip button.primary,
 body[data-app-mode="play"] .play-stage-controls button.primary {
   background: #0f766e !important;
@@ -264,4 +372,7 @@ body[data-app-mode="play"] .play-stage-controls button.primary:hover {
   .fa-bottom-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fa-neck-dot.is-playing .fa-dot-ring { animation: none; }
 }

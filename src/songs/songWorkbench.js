@@ -486,6 +486,11 @@ export class SongWorkbenchController {
         if (!this.isPlaying || this.isPaused) return;
         this.activeEventIdx = evIdx;
         this.updateActiveEventHighlight();
+        const nextEv = events[evIdx + 1];
+        const glideMs = nextEv
+          ? Math.max(80, Math.round(((nextEv.beat || 0) - (ev.beat || 0)) * beatSec * 1000))
+          : Math.max(120, Math.round((beatsPerBar - (ev.beat || 0)) * beatSec * 1000));
+        this.onEvent?.({ barIdx: this.activeBarIdx, evIdx, durMs: glideMs, beatSec });
 
         const lockedNotes = [];
         for (const n of ev.notes || []) {

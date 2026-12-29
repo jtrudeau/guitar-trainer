@@ -7,11 +7,16 @@ import {
 } from '../theory/fretboardSolver.js';
 
 const LANE_FOR_STRING = [2, 2, 1, 1, 0, 0]; // 0=1e,1=2B -> Fast lane(2); 2=3G,3=4D -> Lane 2(1); 4=5A,5=6E -> Lane 1(0)
-const LANE_META = [
-  { id: 'lane-1', index: 0, name: 'Lane 1 (E A)', short: 'Lane 1', strings: [5, 4] },
-  { id: 'lane-2', index: 1, name: 'Lane 2 (D G)', short: 'Lane 2', strings: [3, 2] },
-  { id: 'lane-3', index: 2, name: 'Fast lane (B e)', short: 'Fast lane', strings: [1, 0] }
-];
+
+// Full-neck SVG world coordinates (frets 0..16) so Zoomed <-> Full Neck animates smoothly via viewBox!
+const BOARD_LEFT_PAD = 42;
+const BOARD_FRET_W = 54;
+const BOARD_MAX_FRET = 16;
+const BOARD_TOP_PAD = 14;
+const BOARD_STRING_GAP = 32;
+const BOARD_NECK_H = 5 * BOARD_STRING_GAP + 24;
+const BOARD_WORLD_W = BOARD_LEFT_PAD + BOARD_MAX_FRET * BOARD_FRET_W + 18;
+const BOARD_WORLD_H = BOARD_TOP_PAD + BOARD_NECK_H + 28;
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -23,6 +28,235 @@ export function formatChordName(chord) {
 }
 
 /**
+ * Computes the exact SVG viewBox [x, y, w, h] for either a zoomed fret window [minF, maxF]
+ * or the full neck (0..15), enabling buttery 60fps zoom/pan animation!
+ */
+export function computeFretboardViewBox(minFret, maxFret, fullNeck = false) {
+  if (fullNeck) {
+    return [0, 0, BOARD_WORLD_W, BOARD_WORLD_H];
+  }
+  const safeMin = Math.max(0, Math.min(10, Number(minFret) || 0));
+  const safeMax = Math.max(safeMin + 6, Math.min(BOARD_MAX_FRET, Number(maxFret) || 10));
+  const x = safeMin === 0 ? 0 : Math.max(0, BOARD_LEFT_PAD + (safeMin - 1) * BOARD_FRET_W - 10);
+  const rightEdge = BOARD_LEFT_PAD + safeMax * BOARD_FRET_W + 12;
+  const w = Math.max(BOARD_FRET_W * 7, Math.min(BOARD_WORLD_W - x, rightEdge - x));
+  return [Math.round(x), 0, Math.round(w), BOARD_WORLD_H];
+}
+
+/**
+ * Smoothly animates an SVG element's viewBox between two [x, y, w, h] boxes using cubic ease-out.
+ * Returns a cancel function.
+ */
+export function animateFretboardViewBox(svgEl, targetBox, durationMs = 420) {
+  if (
+    !svgEl ||
+    typeof svgEl.getAttribute !== 'function' ||
+    typeof svgEl.setAttribute !== 'function' ||
+    !Array.isArray(targetBox) ||
+    targetBox.length !== 4
+  ) {
+    return () => {};
+  }
+  const raw = (svgEl.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+  const startBox = raw.length === 4 && raw.every(Number.isFinite) ? raw : targetBox;
+
+  const unchanged = startBox.every((v, i) => Math.abs(v - targetBox[i]) < 0.5);
+  if (unchanged || typeof requestAnimationFrame !== 'function') {
+    svgEl.setAttribute('viewBox', targetBox.join(' '));
+    return () => {};
+  }
+
+  let rafId = null;
+  let cancelled = false;
+  const startTime = performance.now();
+
+  const tick = now => {
+    if (cancelled) return;
+    const t = Math.min(1, (now - startTime) / Math.max(60, durationMs));
+    const ease = 1 - Math.pow(1 - t, 3);
+    const curr = startBox.map((s, i) => (s + (targetBox[i] - s) * ease).toFixed(2));
+    svgEl.setAttribute('viewBox', curr.join(' '));
+    if (t < 1) {
+      rafId = requestAnimationFrame(tick);
+    } else {
+      svgEl.setAttribute('viewBox', targetBox.join(' '));
+    }
+  };
+  rafId = requestAnimationFrame(tick);
+
+  return () => {
+    cancelled = true;
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+  };
+}
+
+/**
+ * Glides the vertical SVG TAB playhead smoothly from fromX to toX over durationMs.
+ * Returns a cancel function.
+ */
+export function animateTabPlayhead(container, fromX, toX, durationMs = 400) {
+  if (!container || typeof container.querySelector !== 'function') return () => {};
+  const line = container.querySelector('#faPlayheadLine');
+  const cap = container.querySelector('#faPlayheadCap');
+  if (!line || typeof line.setAttribute !== 'function') return () => {};
+
+  if (typeof line.removeAttribute === 'function') line.removeAttribute('hidden');
+  if (cap && typeof cap.removeAttribute === 'function') cap.removeAttribute('hidden');
+
+  const setX = x => {
+    const val = x.toFixed(2);
+    line.setAttribute('x1', val);
+    line.setAttribute('x2', val);
+    if (cap && typeof cap.setAttribute === 'function') cap.setAttribute('cx', val);
+  };
+
+  if (durationMs <= 16 || Math.abs(toX - fromX) < 0.5 || typeof requestAnimationFrame !== 'function') {
+    setX(toX);
+    return () => {};
+  }
+
+  let rafId = null;
+  let cancelled = false;
+  const start = performance.now();
+
+  const tick = now => {
+    if (cancelled) return;
+    const t = Math.min(1, (now - start) / durationMs);
+    setX(fromX + (toX - fromX) * t);
+    if (t < 1) rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+
+  return () => {
+    cancelled = true;
+    if (rafId !== null && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId);
+  };
+}
+
+/**
+ * Updates the Follow-Along SVG TAB, Zoomed/Full 3-Lane Fretboard, and NOW PLAYING card
+ * completely in-place (zero innerHTML teardown!) so CSS transitions & 60fps playhead stay silky smooth.
+ */
+export function syncFollowAlongInPlace(container, seq, activeStepIdx, opts = {}) {
+  if (!container || !seq || typeof container.querySelectorAll !== 'function') {
+    return { activeStepX: null, nextStepX: null };
+  }
+  const steps = seq.steps || [];
+  const step = activeStepIdx >= 0 ? steps[activeStepIdx] : null;
+  const activeGroupIdx = step ? step.groupIdx : -1;
+  const activeCoords = new Set((step?.notes || []).map(n => `${n.s}:${n.f}`));
+  const isFullNeck = Boolean(opts.fullNeck);
+
+  // 1. Update TAB steps + group bands
+  container.querySelectorAll('.fa-tab-group').forEach(gEl => {
+    const gIdx = Number(gEl.dataset.faGroup);
+    const active = gIdx === activeGroupIdx;
+    gEl.classList.toggle('is-active', active);
+    const rect = gEl.querySelector?.('rect');
+    if (rect && typeof rect.setAttribute === 'function') {
+      rect.setAttribute(
+        'fill',
+        active ? 'rgba(15, 118, 110, 0.16)' : gIdx % 2 === 1 ? 'rgba(15, 118, 110, 0.08)' : 'transparent'
+      );
+    }
+  });
+
+  let activeStepX = null;
+  let nextStepX = null;
+  container.querySelectorAll('.fa-tab-step').forEach(sEl => {
+    const idx = Number(sEl.dataset.faStep);
+    const isPlaying = idx === activeStepIdx;
+    sEl.classList.toggle('is-playing', isPlaying);
+    if (isPlaying) {
+      activeStepX = Number(sEl.dataset.stepX);
+      const nextEl = container.querySelector?.(`.fa-tab-step[data-fa-step="${idx + 1}"]`);
+      const nextXVal = nextEl?.dataset?.stepX !== undefined ? Number(nextEl.dataset.stepX) : NaN;
+      nextStepX = Number.isFinite(nextXVal) ? nextXVal : activeStepX + 36;
+    }
+    const st = steps[idx];
+    if (!st) return;
+    const rects = sEl.querySelectorAll?.('rect.fa-note-pill') || [];
+    const texts = sEl.querySelectorAll?.('text.fa-note-text') || [];
+    st.notes.forEach((n, ni) => {
+      const r = rects[ni];
+      const t = texts[ni];
+      if (r && typeof r.setAttribute === 'function') {
+        r.setAttribute('fill', isPlaying ? '#e59a28' : n.isRoot ? '#e6f4f1' : '#ffffff');
+        r.setAttribute('stroke', isPlaying ? '#b4690e' : n.isRoot ? '#0f766e' : 'none');
+        r.setAttribute('stroke-width', isPlaying ? '2' : n.isRoot ? '1.2' : '0');
+      }
+      if (t && typeof t.setAttribute === 'function') {
+        t.setAttribute('fill', isPlaying ? '#1b1409' : n.isRoot ? '#0b5c55' : '#18221f');
+      }
+    });
+  });
+
+  // Auto-scroll horizontal TAB gently if active step is near edge
+  const tabScroll = container.querySelector?.('.fa-tab-scroll');
+  if (
+    tabScroll &&
+    typeof tabScroll.scrollTo === 'function' &&
+    activeStepX !== null &&
+    tabScroll.scrollWidth > tabScroll.clientWidth + 8
+  ) {
+    const targetScroll = Math.max(0, activeStepX - tabScroll.clientWidth * 0.42);
+    tabScroll.scrollTo({ left: targetScroll, behavior: 'smooth' });
+  }
+
+  // 2. Update Zoomed / Full 3-Lane Fretboard dots + pulsing amber halo!
+  container.querySelectorAll('.fa-neck-dot').forEach(dEl => {
+    const coord = dEl.dataset.coord;
+    const isRoot = dEl.dataset.isRoot === '1';
+    const groupsList = (dEl.dataset.groups || '').split(',').map(Number);
+    const inActiveGroup =
+      seq.kind === 'lanes' ||
+      seq.kind === 'lick' ||
+      isFullNeck ||
+      activeGroupIdx < 0 ||
+      groupsList.includes(activeGroupIdx);
+    const isPlaying = activeCoords.has(coord);
+    dEl.classList.toggle('is-playing', isPlaying);
+    dEl.classList.toggle('is-other-group', !inActiveGroup && !isPlaying);
+    const circle = dEl.querySelector?.('circle.fa-dot-main');
+    const ring = dEl.querySelector?.('circle.fa-dot-ring');
+    const txt = dEl.querySelector?.('text');
+    if (circle && typeof circle.setAttribute === 'function') {
+      circle.setAttribute('fill', isPlaying ? '#e59a28' : isRoot ? '#0f766e' : '#ffffff');
+      circle.setAttribute('stroke', isPlaying ? '#fff3d6' : isRoot ? '#d2f4ee' : '#26332f');
+      circle.setAttribute('stroke-width', isPlaying ? '2.2' : '1.5');
+    }
+    if (ring && typeof ring.setAttribute === 'function') {
+      ring.setAttribute('opacity', isPlaying ? '0.95' : '0');
+    }
+    if (txt && typeof txt.setAttribute === 'function') {
+      txt.setAttribute('fill', isPlaying ? '#1b1409' : isRoot ? '#ffffff' : '#182420');
+    }
+  });
+
+  // 3. Update NOW PLAYING headline & chunk pill highlight
+  const headEl = container.querySelector?.('#faNowHeadline');
+  const subEl = container.querySelector?.('#faNowSub');
+  if (headEl) {
+    headEl.textContent = step
+      ? step.isChordStrum
+        ? `${step.chordSymbol} Grip`
+        : `${step.primary.noteName} · ${STRING_NAMES[step.primary.s]} fret ${step.primary.f}`
+      : 'Press play';
+  }
+  if (subEl) {
+    subEl.textContent = step
+      ? `${step.beatLabel} · Role: ${step.primary.role}${step.tech ? ` · ${step.tech}` : ''}`
+      : 'or tap a note on the tab';
+  }
+  container.querySelectorAll('.fa-chunk-btn').forEach(btn => {
+    btn.classList.toggle('is-active', Number(btn.dataset.faPlayGroup) === activeGroupIdx);
+  });
+
+  // Return coordinates so caller can launch smooth playhead glide
+  return { activeStepX, nextStepX };
+}
+
+/**
  * Computes a repeating 3-lane diagonal triad / arpeggio ("Stop Thinking of the Guitar as Six Strings"):
  *  - Lane 1 (6E-5A): Root -> 3rd -> 5th
  *  - Lane 2 (4D-3G): Root -> 3rd -> 5th (one octave higher)
@@ -30,19 +264,14 @@ export function formatChordName(chord) {
  */
 export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}) {
   const upAndDown = Boolean(opts.upAndDown);
-  const q = QUALITIES[quality] || QUALITIES.maj;
   const isMinor = quality === 'min' || quality === 'min7' || quality === 'dim7';
   const thirdSemi = isMinor ? 3 : 4;
   const fifthSemi = quality === 'dim7' ? 6 : 7;
 
-  // Pick a comfortable starting fret for Root on 6E (between fret 1 and fret 10, preferring frets 2–8)
   let baseFret6E = (root - (STRING_MIDI[5] % 12) + 12) % 12;
-  if (baseFret6E === 0) baseFret6E = 12; // Use fret 12 or open? For E, fret 0..3 is great; keep 0 if E, else 1..10
-  if (root === 4) baseFret6E = 0; // E starts cleanly at open 6E
+  if (root === 4) baseFret6E = 0;
   else if (baseFret6E > 10) baseFret6E -= 12;
 
-  // Helper to place a 3-note triad on a 2-string lane [lowString, highString]
-  // Pattern: Root on lowString (or high), 3rd on highString (1 fret down for major, 2 down for minor), 5th on highString (+2 frets from Root)
   const buildLaneNotes = (lowS, highS, rootFretLow, laneIdx) => {
     const lowBase = STRING_MIDI[lowS];
     const highBase = STRING_MIDI[highS];
@@ -52,14 +281,13 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
 
     const place = (midi, preferredS) => {
       const fPref = midi - STRING_MIDI[preferredS];
-      if (fPref >= 0 && fPref <= 17) return { s: preferredS, f: fPref, midi };
+      if (fPref >= 0 && fPref <= 16) return { s: preferredS, f: fPref, midi };
       const altS = preferredS === lowS ? highS : lowS;
       const fAlt = midi - STRING_MIDI[altS];
       return { s: altS, f: Math.max(0, fAlt), midi };
     };
 
     const n1 = { ...place(rootMidi, lowS), role: '1', isRoot: true };
-    // Put 3rd on highS if fret >= 0 and close, otherwise on lowS
     const f3High = thirdMidi - highBase;
     const n2 = f3High >= 0 && Math.abs(f3High - rootFretLow) <= 3
       ? { s: highS, f: f3High, midi: thirdMidi, role: isMinor ? 'b3' : '3', isRoot: false }
@@ -73,14 +301,10 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
     }));
   };
 
-  // Octave root frets across the 3 lanes (respecting standard guitar tuning + B-string warp):
-  // 6E root = f -> 4D octave = f + 2 -> 2B octave = f + 5 (capped cleanly to fretboard)
   let f6E = baseFret6E;
   if (f6E > 8) f6E = Math.max(1, f6E - 12);
-  // Ensure 3rd on 5A fits (f6E - 1 >= 0 for major, f6E - 2 >= 0 for minor)
   if (isMinor && f6E < 2) f6E = Math.min(9, f6E + 12);
   if (!isMinor && f6E < 1 && root !== 4) f6E = Math.min(9, f6E + 12);
-  // Keep upper lane <= fret 17 (if f6E > 8, shift down an octave when possible)
   if (f6E > 8 && f6E - 12 >= 0) f6E -= 12;
 
   const lane1 = buildLaneNotes(5, 4, f6E, 0);
@@ -165,15 +389,10 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
     quality,
     chord: chordObj,
     steps,
-    groups,
-    extraDots: []
+    groups
   });
 }
 
-/**
- * Turns a Practice Chord Changes passage (2 or 4 bars) into an interactive Follow-Along TAB + Lane Fretboard sequence.
- * Each bar shows its arpeggiated notes (low-to-high) in a shaded band so you can hear, tap, and step note-by-note.
- */
 export function buildChordChangeSequence(progression, voiceChain, barNumbers = null) {
   const steps = [];
   const groups = [];
@@ -184,7 +403,7 @@ export function buildChordChangeSequence(progression, voiceChain, barNumbers = n
     const chordName = formatChordName(ch);
     const voicing = voiceChain?.[bIdx];
     const orderedNotes = voicing?.notes?.length
-      ? [...voicing.notes].sort((a, b) => b.s - a.s) // low string -> high string
+      ? [...voicing.notes].sort((a, b) => b.s - a.s)
       : [];
 
     const stepIndices = [];
@@ -215,7 +434,6 @@ export function buildChordChangeSequence(progression, voiceChain, barNumbers = n
       });
     });
 
-    // Also add a full chord strum step at the end of the arpeggio if 3+ notes
     if (orderedNotes.length >= 2) {
       const idx = steps.length;
       const chordNotes = orderedNotes.map(n => {
@@ -270,20 +488,15 @@ export function buildChordChangeSequence(progression, voiceChain, barNumbers = n
     quality: firstChord.q,
     chord: firstChord,
     steps,
-    groups,
-    extraDots: []
+    groups
   });
 }
 
-/**
- * Turns any Lick from the Style Book into an interactive Follow-Along SVG TAB + Zoomed Lane Fretboard sequence.
- */
 export function buildLickSequence(lick) {
   if (!lick || !lick.notes?.length) return null;
   const chord = { r: lick.setup?.root ?? 9, q: lick.setup?.quality ?? 'dom7' };
   const chordName = formatChordName(chord);
 
-  // Group simultaneous notes (double stops) and chunk into 3-4 note phrase groups
   const merged = [];
   for (const n of lick.notes) {
     const midi = STRING_MIDI[n.s] + n.f;
@@ -313,7 +526,7 @@ export function buildLickSequence(lick) {
     const gIdx = groups.length;
     const slice = merged.slice(i, i + chunkSize);
     const stepIndices = [];
-    slice.forEach((ev, localIdx) => {
+    slice.forEach(ev => {
       const idx = steps.length;
       stepIndices.push(idx);
       steps.push({
@@ -350,14 +563,10 @@ export function buildLickSequence(lick) {
     quality: chord.q,
     chord,
     steps,
-    groups,
-    extraDots: []
+    groups
   });
 }
 
-/**
- * Turns a Song section (up to 4 bars at a time) into an interactive Follow-Along SVG TAB + Zoomed Lane Fretboard sequence.
- */
 export function buildSongSectionSequence(song, startBar = 0, endBar = 3) {
   if (!song || !song.bars?.length) return null;
   const clampedStart = Math.max(0, startBar);
@@ -435,26 +644,24 @@ export function buildSongSectionSequence(song, startBar = 0, endBar = 3) {
     quality: firstChord.q,
     chord: firstChord,
     steps,
-    groups,
-    extraDots: []
+    groups
   });
 }
 
 function finalizeSequence(seq) {
   const allFrets = seq.steps.flatMap(st => st.notes.map(n => n.f));
   const nonZero = allFrets.filter(f => f > 0);
-  const rawMin = allFrets.length ? Math.min(...allFrets) : 1;
   const rawMax = allFrets.length ? Math.max(...allFrets) : 8;
   const hasOpen = allFrets.includes(0);
 
   let minFret = hasOpen ? 0 : Math.max(1, (nonZero.length ? Math.min(...nonZero) : 1) - 1);
-  let maxFret = Math.max(minFret + 9, rawMax + 1);
-  if (maxFret > 17) {
-    maxFret = 17;
-    minFret = Math.max(0, Math.min(minFret, maxFret - 9));
+  let maxFret = Math.max(minFret + 8, rawMax + 1);
+  if (maxFret > BOARD_MAX_FRET) {
+    maxFret = BOARD_MAX_FRET;
+    minFret = Math.max(0, Math.min(minFret, maxFret - 8));
   }
-  if (maxFret - minFret > 11) {
-    maxFret = Math.min(17, minFret + 11);
+  if (maxFret - minFret > 10) {
+    maxFret = Math.min(BOARD_MAX_FRET, minFret + 10);
   }
 
   return {
@@ -466,7 +673,7 @@ function finalizeSequence(seq) {
 
 /**
  * Renders crisp, publication-grade Interactive SVG 6-String TAB with shaded group bands,
- * rhythm stems/brackets, and tappable fret numbers.
+ * rhythm stems/brackets, tappable fret numbers, AND an animated smooth playhead line!
  */
 export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
   if (!seq || !seq.steps?.length) {
@@ -486,7 +693,6 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
   const stringY = s => topPad + s * lineGap;
   const stepX = idx => leftPad + idx * colW + colW / 2;
 
-  // 1. Shaded group bands (alternating subtle mint-teal bands + active group accent)
   const activeGroupIdx = activeStepIdx >= 0 && steps[activeStepIdx] ? steps[activeStepIdx].groupIdx : -1;
   const bandsSvg = (seq.groups || [])
     .map((g, gIdx) => {
@@ -497,12 +703,11 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
       const isActiveGroup = gIdx === activeGroupIdx;
       const isShaded = gIdx % 2 === 1;
       const fill = isActiveGroup
-        ? 'rgba(15, 118, 110, 0.14)'
+        ? 'rgba(15, 118, 110, 0.16)'
         : isShaded
         ? 'rgba(15, 118, 110, 0.08)'
         : 'transparent';
 
-      // Rhythm bracket under the group
       const bx1 = stepX(g.stepIndices[0]);
       const bx2 = stepX(g.stepIndices[g.stepIndices.length - 1]);
       const bracketY = bottomY + 24;
@@ -522,7 +727,6 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
     })
     .join('');
 
-  // 2. Six crisp horizontal TAB staff lines + T-A-B header
   const staffLines = Array.from({ length: 6 }, (_, s) =>
     `<line x1="16" y1="${stringY(s)}" x2="${width - 12}" y2="${stringY(s)}" stroke="#cbd5d1" stroke-width="1.25"/>`
   ).join('');
@@ -536,7 +740,14 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
     <text x="32" y="${topPad + 74}" text-anchor="middle" font-size="13" font-weight="700" fill="#475852" font-family="var(--font-mono)">B</text>
   `;
 
-  // 3. Tappable fret numbers
+  // Smooth animated playhead line + top indicator cap
+  const playheadX = activeStepIdx >= 0 ? stepX(activeStepIdx) : stepX(0);
+  const playheadHidden = activeStepIdx < 0 ? 'hidden' : '';
+  const playheadSvg = `
+    <line id="faPlayheadLine" class="fa-playhead-line" x1="${playheadX}" y1="${topPad - 10}" x2="${playheadX}" y2="${bottomY + 10}" stroke="#e59a28" stroke-width="2.6" stroke-linecap="round" opacity="0.88" ${playheadHidden}/>
+    <circle id="faPlayheadCap" class="fa-playhead-cap" cx="${playheadX}" cy="${topPad - 10}" r="4" fill="#e59a28" ${playheadHidden}/>
+  `;
+
   const notesSvg = steps
     .map(st => {
       const cx = stepX(st.idx);
@@ -547,18 +758,18 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
           const fText = String(n.f);
           const pillW = fText.length > 1 ? 24 : 18;
           return `
-            <rect x="${cx - pillW / 2}" y="${cy - 9}" width="${pillW}" height="18" rx="9"
+            <rect class="fa-note-pill" x="${cx - pillW / 2}" y="${cy - 9}" width="${pillW}" height="18" rx="9"
               fill="${isPlaying ? '#e59a28' : n.isRoot ? '#e6f4f1' : '#ffffff'}"
               stroke="${isPlaying ? '#b4690e' : n.isRoot ? '#0f766e' : 'none'}"
-              stroke-width="${isPlaying ? 1.8 : n.isRoot ? 1.2 : 0}"/>
-            <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="13" font-weight="700"
+              stroke-width="${isPlaying ? 2 : n.isRoot ? 1.2 : 0}"/>
+            <text class="fa-note-text" x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="13" font-weight="700"
               font-family="var(--font-mono)" fill="${isPlaying ? '#1b1409' : n.isRoot ? '#0b5c55' : '#18221f'}">${fText}</text>
           `;
         })
         .join('');
 
       return `
-        <g class="fa-tab-step ${isPlaying ? 'is-playing' : ''}" data-fa-step="${st.idx}" role="button" tabindex="0"
+        <g class="fa-tab-step ${isPlaying ? 'is-playing' : ''}" data-fa-step="${st.idx}" data-step-x="${cx}" role="button" tabindex="0"
           aria-label="${escapeHtml(`${st.beatLabel}: ${st.notes.map(n => `${STRING_NAMES[n.s]} fret ${n.f} (${n.noteName})`).join(', ')}`)}">
           <rect x="${cx - colW / 2 + 2}" y="${topPad - 8}" width="${colW - 4}" height="${5 * lineGap + 16}" fill="transparent"/>
           ${pills}
@@ -574,6 +785,7 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
         ${staffLines}
         ${endBars}
         ${tabHeader}
+        ${playheadSvg}
         ${notesSvg}
       </svg>
     </div>
@@ -581,49 +793,46 @@ export function renderInteractiveSvgTab(seq, activeStepIdx = -1) {
 }
 
 /**
- * Renders the Zoomed 3-Lane Interactive SVG Fretboard ("FRETBOARD · FRETS X–Y")
- * with color-coded horizontal string lanes (Lane 1 E-A, Lane 2 D-G, Fast lane B-e)
- * and clean 3-state circular dots (Root = teal, Playing now = amber, Rest = white).
+ * Renders the Animated Zoomed ↔ Full-Neck 3-Lane SVG Fretboard with ONE effortless
+ * header toggle (`Zoomed (Frets X–Y)` | `Full Neck (0–15)` | `Hide Neck`) and sticky left string letters!
  */
-export function renderZoomedLaneFretboard(seq, activeStepIdx = -1) {
+export function renderZoomedLaneFretboard(seq, activeStepIdx = -1, opts = {}) {
   if (!seq) return '';
+  const fullNeck = Boolean(opts.fullNeck);
   const minF = seq.minFret ?? 0;
   const maxF = seq.maxFret ?? 10;
-  const hasOpenCol = minF === 0;
-  const firstFretted = hasOpenCol ? 1 : minF;
-  const fretCount = Math.max(6, maxF - firstFretted + 1);
+  const initialBox = opts.startViewBox || computeFretboardViewBox(minF, maxF, fullNeck);
+  const targetBox = computeFretboardViewBox(minF, maxF, fullNeck);
 
-  const leftPad = hasOpenCol ? 60 : 38;
-  const rightPad = 20;
-  const topPad = 14;
-  const stringGap = 32;
-  const neckH = 5 * stringGap + 24;
-  const fretW = 54;
-  const width = leftPad + fretCount * fretW + rightPad;
-  const height = topPad + neckH + 28;
+  const stringY = s => BOARD_TOP_PAD + 12 + s * BOARD_STRING_GAP;
+  const fretX = f => (f === 0 ? BOARD_LEFT_PAD - 20 : BOARD_LEFT_PAD + (f - 0.5) * BOARD_FRET_W);
+  const neckW = BOARD_MAX_FRET * BOARD_FRET_W;
 
-  const stringY = s => topPad + 12 + s * stringGap;
-  const fretX = f => (f === 0 ? leftPad - 20 : leftPad + (f - firstFretted + 0.5) * fretW);
-
-  // 3 colored horizontal string-pair lanes matching Everglades Rhythm layout:
-  // Fast lane (strings 0=1e, 1=2B), Lane 2 (strings 2=3G, 3=4D), Lane 1 (strings 4=5A, 5=6E)
+  // 3 colored horizontal string-pair lanes across the entire 0..16 neck
   const laneRects = `
-    <rect x="${leftPad}" y="${topPad}" width="${fretCount * fretW}" height="${stringGap * 2 + 2}" fill="#653b34"/>
-    <rect x="${leftPad}" y="${topPad + stringGap * 2 + 2}" width="${fretCount * fretW}" height="${stringGap * 2}" fill="#3d4364"/>
-    <rect x="${leftPad}" y="${topPad + stringGap * 4 + 2}" width="${fretCount * fretW}" height="${stringGap * 1.7}" fill="#2b4b45"/>
+    <rect x="${BOARD_LEFT_PAD}" y="${BOARD_TOP_PAD}" width="${neckW}" height="${BOARD_STRING_GAP * 2 + 2}" fill="#653b34"/>
+    <rect x="${BOARD_LEFT_PAD}" y="${BOARD_TOP_PAD + BOARD_STRING_GAP * 2 + 2}" width="${neckW}" height="${BOARD_STRING_GAP * 2}" fill="#3d4364"/>
+    <rect x="${BOARD_LEFT_PAD}" y="${BOARD_TOP_PAD + BOARD_STRING_GAP * 4 + 2}" width="${neckW}" height="${BOARD_STRING_GAP * 1.7}" fill="#2b4b45"/>
   `;
 
-  // Fret wires & fret numbers
-  const fretWires = Array.from({ length: fretCount + 1 }, (_, i) => {
-    const x = leftPad + i * fretW;
-    const isNut = hasOpenCol && i === 0;
-    return `<line x1="${x}" y1="${topPad}" x2="${x}" y2="${topPad + neckH}" stroke="${isNut ? '#f4eee4' : 'rgba(255,255,255,0.28)'}" stroke-width="${isNut ? 5 : 1.4}"/>`;
+  // Subtle golden zone frame when viewing Full Neck so you always see where your active phrase sits!
+  const zoneX1 = minF === 0 ? BOARD_LEFT_PAD - 34 : BOARD_LEFT_PAD + (minF - 1) * BOARD_FRET_W;
+  const zoneX2 = BOARD_LEFT_PAD + maxF * BOARD_FRET_W;
+  const zoneFrame = fullNeck
+    ? `<rect class="fa-zone-frame" x="${zoneX1}" y="${BOARD_TOP_PAD + 1}" width="${Math.max(BOARD_FRET_W, zoneX2 - zoneX1)}" height="${BOARD_NECK_H - 2}" rx="4" fill="rgba(255,255,255,0.06)" stroke="#f0c874" stroke-width="2" stroke-dasharray="6 4"/>`
+    : '';
+
+  // Fret wires (0 = nut .. 16)
+  const fretWires = Array.from({ length: BOARD_MAX_FRET + 1 }, (_, i) => {
+    const x = BOARD_LEFT_PAD + i * BOARD_FRET_W;
+    const isNut = i === 0;
+    return `<line x1="${x}" y1="${BOARD_TOP_PAD}" x2="${x}" y2="${BOARD_TOP_PAD + BOARD_NECK_H}" stroke="${isNut ? '#f4eee4' : 'rgba(255,255,255,0.28)'}" stroke-width="${isNut ? 5 : 1.4}"/>`;
   }).join('');
 
-  const inlayFrets = new Set([3, 5, 7, 9, 12, 15, 17]);
-  const fretLabelsAndInlays = Array.from({ length: fretCount }, (_, i) => {
-    const f = firstFretted + i;
-    const cx = leftPad + (i + 0.5) * fretW;
+  const inlayFrets = new Set([3, 5, 7, 9, 12, 15]);
+  const fretLabelsAndInlays = Array.from({ length: BOARD_MAX_FRET }, (_, i) => {
+    const f = i + 1;
+    const cx = BOARD_LEFT_PAD + (i + 0.5) * BOARD_FRET_W;
     const inlay = inlayFrets.has(f)
       ? f === 12
         ? `<circle cx="${cx}" cy="${stringY(1.5)}" r="4.5" fill="rgba(255,255,255,0.16)"/><circle cx="${cx}" cy="${stringY(3.5)}" r="4.5" fill="rgba(255,255,255,0.16)"/>`
@@ -631,63 +840,83 @@ export function renderZoomedLaneFretboard(seq, activeStepIdx = -1) {
       : '';
     return `
       ${inlay}
-      <text x="${cx}" y="${topPad + neckH + 18}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5b6863" font-family="var(--font-mono)">${f}</text>
+      <text x="${cx}" y="${BOARD_TOP_PAD + BOARD_NECK_H + 18}" text-anchor="middle" font-size="11.5" font-weight="600" fill="#5b6863" font-family="var(--font-mono)">${f}</text>
     `;
   }).join('');
 
-  const openLabel = hasOpenCol
-    ? `<text x="${leftPad - 20}" y="${topPad + neckH + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="#5b6863" font-family="var(--font-mono)">0</text>`
-    : '';
+  const openLabel = `<text x="${BOARD_LEFT_PAD - 20}" y="${BOARD_TOP_PAD + BOARD_NECK_H + 18}" text-anchor="middle" font-size="11" font-weight="600" fill="#5b6863" font-family="var(--font-mono)">0</text>`;
 
-  // 6 strings + left string letters (e, B, G, D, A, E)
-  const stringShort = ['e', 'B', 'G', 'D', 'A', 'E'];
+  // 6 strings
   const stringsSvg = Array.from({ length: 6 }, (_, s) => {
     const y = stringY(s);
-    return `
-      <line x1="${leftPad}" y1="${y}" x2="${leftPad + fretCount * fretW}" y2="${y}" stroke="rgba(255,255,255,0.42)" stroke-width="${1.1 + s * 0.28}"/>
-      <text x="16" y="${y + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#4f5d58" font-family="var(--font-mono)">${stringShort[s]}</text>
-    `;
+    return `<line x1="${BOARD_LEFT_PAD}" y1="${y}" x2="${BOARD_LEFT_PAD + neckW}" y2="${y}" stroke="rgba(255,255,255,0.42)" stroke-width="${1.1 + s * 0.28}"/>`;
   }).join('');
 
-  // Collect all unique notes in the active group (or whole sequence) + active playing notes
+  // Collect sequence dots + when Full Neck is active, also show subtle background chord tones across 0..15!
   const activeStep = activeStepIdx >= 0 ? seq.steps[activeStepIdx] : null;
   const activeCoordKeys = new Set((activeStep?.notes || []).map(n => `${n.s}:${n.f}`));
   const activeGroupIdx = activeStep ? activeStep.groupIdx : 0;
 
-  // Map every note in sequence by (s:f), preferring active group membership
   const dotMap = new Map();
   for (const st of seq.steps) {
     const inActiveGroup = seq.kind === 'lanes' || seq.kind === 'lick' || st.groupIdx === activeGroupIdx;
     for (const n of st.notes) {
       const key = `${n.s}:${n.f}`;
       const existing = dotMap.get(key);
-      if (!existing || (inActiveGroup && !existing.inActiveGroup)) {
-        dotMap.set(key, { ...n, inActiveGroup, stepIdx: st.idx });
+      if (!existing) {
+        dotMap.set(key, { ...n, inActiveGroup, stepIdx: st.idx, groupSet: new Set([st.groupIdx]) });
+      } else {
+        existing.groupSet.add(st.groupIdx);
+        if (inActiveGroup && !existing.inActiveGroup) {
+          existing.inActiveGroup = true;
+          existing.stepIdx = st.idx;
+          existing.isRoot = existing.isRoot || n.isRoot;
+        }
       }
     }
   }
 
+  // Subtle background chord tones across the full neck (0..15) so zooming out reveals the whole neck map!
+  let bgChordDotsSvg = '';
+  if (fullNeck && seq.chord) {
+    const q = QUALITIES[seq.chord.q] || QUALITIES.maj;
+    const parts = [];
+    for (let s = 0; s < 6; s++) {
+      for (let f = 0; f <= 15; f++) {
+        const key = `${s}:${f}`;
+        if (dotMap.has(key)) continue;
+        const midi = STRING_MIDI[s] + f;
+        const intv = ((midi % 12) - seq.chord.r + 12) % 12;
+        if (q.intervals.includes(intv)) {
+          const isRoot = intv === 0;
+          parts.push(
+            `<circle cx="${fretX(f)}" cy="${stringY(s)}" r="${isRoot ? 7.5 : 5.5}" fill="${isRoot ? 'rgba(15, 118, 110, 0.58)' : 'rgba(255,255,255,0.24)'}" stroke="${isRoot ? 'rgba(210,244,238,0.6)' : 'none'}" stroke-width="1"/>`
+          );
+        }
+      }
+    }
+    bgChordDotsSvg = parts.join('');
+  }
+
   const dotsSvg = [...dotMap.values()]
     .map(d => {
-      if (d.f < minF || d.f > maxF) return '';
+      if (d.f < 0 || d.f > BOARD_MAX_FRET) return '';
       const cx = fretX(d.f);
       const cy = stringY(d.s);
-      const isPlaying = activeCoordKeys.has(`${d.s}:${d.f}`);
-
-      if (!d.inActiveGroup && !isPlaying) {
-        // Subtle ghost dot for neighboring bar shapes
-        return `<circle cx="${cx}" cy="${cy}" r="6" fill="rgba(255,255,255,0.32)" class="fa-ghost-dot" data-fa-step="${d.stepIdx}"/>`;
-      }
+      const coord = `${d.s}:${d.f}`;
+      const isPlaying = activeCoordKeys.has(coord);
+      const isOtherGroup = !d.inActiveGroup && !isPlaying && !fullNeck;
+      const groupsAttr = [...(d.groupSet || [])].join(',');
 
       const fill = isPlaying ? '#e59a28' : d.isRoot ? '#0f766e' : '#ffffff';
       const stroke = isPlaying ? '#fff3d6' : d.isRoot ? '#d2f4ee' : '#26332f';
       const textFill = isPlaying ? '#1b1409' : d.isRoot ? '#ffffff' : '#182420';
 
       return `
-        <g class="fa-neck-dot ${isPlaying ? 'is-playing' : ''}" data-fa-step="${d.stepIdx}" role="button" tabindex="0"
+        <g class="fa-neck-dot ${isPlaying ? 'is-playing' : ''} ${isOtherGroup ? 'is-other-group' : ''}" data-fa-step="${d.stepIdx}" data-coord="${coord}" data-groups="${groupsAttr}" data-is-root="${d.isRoot ? '1' : '0'}" role="button" tabindex="0"
           aria-label="${escapeHtml(`${STRING_NAMES[d.s]} fret ${d.f}, ${d.noteName} (${d.role})`)}">
-          ${isPlaying ? `<circle cx="${cx}" cy="${cy}" r="16.5" fill="none" stroke="#f7c86a" stroke-width="2.4" opacity="0.9"/>` : ''}
-          <circle cx="${cx}" cy="${cy}" r="12.5" fill="${fill}" stroke="${stroke}" stroke-width="${isPlaying ? 2 : 1.5}"/>
+          <circle class="fa-dot-ring" cx="${cx}" cy="${cy}" r="17.5" fill="none" stroke="#f7c86a" stroke-width="2.5" opacity="${isPlaying ? '0.95' : '0'}"/>
+          <circle class="fa-dot-main" cx="${cx}" cy="${cy}" r="12.5" fill="${fill}" stroke="${stroke}" stroke-width="${isPlaying ? 2.2 : 1.5}"/>
           <text x="${cx}" y="${cy + 4.2}" text-anchor="middle" font-size="11.5" font-weight="700" font-family="var(--font-sans)" fill="${textFill}">${escapeHtml(d.noteName)}</text>
         </g>
       `;
@@ -695,18 +924,33 @@ export function renderZoomedLaneFretboard(seq, activeStepIdx = -1) {
     .join('');
 
   const rootName = NOTES[seq.root ?? 0];
+  const rangeLabel = fullNeck ? 'FULL NECK · FRETS 0–15' : `FRETBOARD · FRETS ${minF}–${maxF}`;
+
   return `
-    <div class="fa-board-card">
-      <div class="fa-card-kicker">FRETBOARD · FRETS ${minF}–${maxF}</div>
-      <div class="fa-board-wrap">
-        <svg class="fa-board-svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Zoomed 3-lane fretboard frets ${minF} to ${maxF}">
-          ${laneRects}
-          ${fretWires}
-          ${stringsSvg}
-          ${openLabel}
-          ${fretLabelsAndInlays}
-          ${dotsSvg}
-        </svg>
+    <div class="fa-board-card ${fullNeck ? 'is-full-neck' : 'is-zoomed'}">
+      <div class="fa-board-header">
+        <div class="fa-card-kicker" style="margin:0;">${rangeLabel}</div>
+        <div class="fa-neck-switcher" role="group" aria-label="Fretboard zoom mode">
+          <button type="button" class="fa-zoom-pill ${!fullNeck ? 'is-active' : ''}" data-fa-neck-mode="zoomed" title="Zoom smoothly into active frets ${minF}–${maxF}">🔍 Zoomed (${minF}–${maxF})</button>
+          <button type="button" class="fa-zoom-pill ${fullNeck ? 'is-active' : ''}" data-fa-neck-mode="full" title="Smoothly zoom out to see the full 0–15 guitar neck">🎸 Full Neck</button>
+        </div>
+      </div>
+      <div class="fa-board-stage">
+        <div class="fa-string-rail" aria-hidden="true">
+          <span>e</span><span>B</span><span>G</span><span>D</span><span>A</span><span>E</span>
+        </div>
+        <div class="fa-board-wrap">
+          <svg class="fa-board-svg" id="faBoardSvg" viewBox="${initialBox.join(' ')}" data-target-viewbox="${targetBox.join(' ')}" role="img" aria-label="Interactive 3-lane fretboard ${rangeLabel}">
+            ${laneRects}
+            ${zoneFrame}
+            ${fretWires}
+            ${stringsSvg}
+            ${openLabel}
+            ${fretLabelsAndInlays}
+            ${bgChordDotsSvg}
+            ${dotsSvg}
+          </svg>
+        </div>
       </div>
       <div class="fa-board-legend">
         <span><i class="fa-dot root"></i>Root (${rootName})</span>
@@ -766,6 +1010,7 @@ export function renderNowPlayingCard(seq, activeStepIdx = -1, extraCueHtml = '')
       <div class="fa-key-hints">
         <span><kbd>Space</kbd> play/stop</span>
         <span><kbd>←</kbd> <kbd>→</kbd> step through notes</span>
+        <span><kbd>N</kbd> toggle full neck</span>
       </div>
     </div>
   `;

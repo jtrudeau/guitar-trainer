@@ -31,7 +31,11 @@ import {
   buildSongSectionSequence,
   renderInteractiveSvgTab,
   renderZoomedLaneFretboard,
-  renderNowPlayingCard
+  renderNowPlayingCard,
+  computeFretboardViewBox,
+  animateFretboardViewBox,
+  animateTabPlayhead,
+  syncFollowAlongInPlace
 } from './followAlong.js';
 
 /**
@@ -59,6 +63,7 @@ export class PersonalStudioController {
     clearAudioTimers,
     onApplyGripStyle,
     onModeChange,
+    onFullNeckChange,
     onOpenLegacyLab,
     onOpenWorkout,
     onLiveReadout,
@@ -81,6 +86,16 @@ export class PersonalStudioController {
         el.classList.toggle('active', i === beat);
       });
     };
+    this.songWorkbench.onEvent = ({ barIdx, evIdx, durMs }) => {
+      if (this.getAppState().appMode !== 'play') return;
+      const seq = this.followAlongSeq;
+      if (!seq || seq.kind !== 'song' || !this.playShowTab) return;
+      const idx = seq.steps.findIndex(s => s.barIdx === barIdx && s.evIdx === evIdx);
+      if (idx >= 0) {
+        this.followAlongStepIdx = idx;
+        this.updateFollowAlongLive(this.playContainer, idx, Math.round(durMs * 0.95));
+      }
+    };
     this.songWorkbench.onCountInBeat = (beat, total) => {
       const badge = this.playContainer?.querySelector('#playCountInBadge');
       if (!badge) return;
@@ -97,6 +112,7 @@ export class PersonalStudioController {
     this.clearAudioTimers = clearAudioTimers;
     this.onApplyGripStyle = onApplyGripStyle;
     this.onModeChange = onModeChange;
+    this.onFullNeckChange = onFullNeckChange;
     this.onOpenLegacyLab = onOpenLegacyLab;
     this.onOpenWorkout = onOpenWorkout;
     this.onLiveReadout = onLiveReadout;
@@ -125,18 +141,25 @@ export class PersonalStudioController {
     this.practiceLickLoop = true;
     this.practiceFeedbackMsg = '';
 
-    // Interactive Follow-Along state (SVG TAB + Zoomed 3-Lane Fretboard + Arrow-Key Stepper)
+    // Interactive Follow-Along state (SVG TAB + Animated Zoomed/Full 3-Lane Fretboard + Playhead)
     this.followAlongSeq = null;
     this.followAlongStepIdx = -1;
     this.followAlongTimers = [];
     this.lanesChord = { r: 0, q: 'maj' }; // Default C major (synced to active song's first chord when opening 3-Lane tab)
     this.lanesUpAndDown = false;
     this.lanesClickOn = true;
+    this.faFullNeck = false;
+    this.lastBoardViewBox = null;
+    this.cancelBoardZoom = null;
+    this.cancelPlayhead = null;
 
     // Play Stage clean drawer toggles
     this.practiceShowNeck = false;
     this.playShowNeck = false;
-    try { this.playShowNeck = localStorage.getItem('gms.playNeck') === 'show'; } catch {}
+    try {
+      this.playShowNeck = localStorage.getItem('gms.playNeck') === 'show';
+      this.faFullNeck = this.playShowNeck;
+    } catch {}
     this.playShowTab = true;
     this.playShowImport = false;
     this.playShowMirror = false;
@@ -179,6 +202,8 @@ export class PersonalStudioController {
     this.masteryStore.profile.activeSongId = saved.songId;
     saveMasteryState(this.masteryStore);
     this.playShowNeck = saved.showNeck;
+    this.faFullNeck = saved.showNeck;
+    this.onFullNeckChange?.(this.faFullNeck);
     const restored = this.songWorkbench.restorePosition(saved);
     this.onModeChange?.('play');
     if (restored && countIn) this.songWorkbench.play();
@@ -323,6 +348,126 @@ export class PersonalStudioController {
   clearFollowAlongTimers() {
     this.followAlongTimers.forEach(id => clearTimeout(id));
     this.followAlongTimers = [];
+    if (this.cancelPlayhead) {
+      this.cancelPlayhead();
+      this.cancelPlayhead = null;
+    }
+  }
+
+  /**
+   * Smoothly animates the 3-Lane SVG Fretboard viewBox from its previous position to the active sequence's
+   * Zoomed window (or Full 0–15 Neck).
+   */
+  syncBoardZoom(container, seq, durationMs = 420) {
+    if (!container || !seq) return;
+    if (this.cancelBoardZoom) {
+      this.cancelBoardZoom();
+      this.cancelBoardZoom = null;
+    }
+    const targetBox = computeFretboardViewBox(seq.minFret, seq.maxFret, this.faFullNeck);
+    const svgEl = container.querySelector?.('#faBoardSvg');
+    if (svgEl && typeof svgEl.getAttribute === 'function') {
+      this.cancelBoardZoom = animateFretboardViewBox(svgEl, targetBox, durationMs);
+    }
+    this.lastBoardViewBox = targetBox;
+  }
+
+  /**
+   * Updates Follow-Along TAB, 3-Lane Fretboard dots, NOW PLAYING card, and smooth playhead glide
+   * completely in-place (zero innerHTML teardown!).
+   */
+  updateFollowAlongLive(container, stepIdx, glideMs = 0) {
+    if (!container || !this.followAlongSeq) return false;
+    const svgEl = container.querySelector?.('#faBoardSvg');
+    const hasRealDom = Boolean(svgEl && typeof svgEl.getAttribute === 'function');
+    const res = syncFollowAlongInPlace(container, this.followAlongSeq, stepIdx, { fullNeck: this.faFullNeck });
+    if (this.cancelPlayhead) {
+      this.cancelPlayhead();
+      this.cancelPlayhead = null;
+    }
+    if (res && res.activeStepX !== null) {
+      const toX = glideMs > 20 && res.nextStepX !== null ? res.nextStepX : res.activeStepX;
+      this.cancelPlayhead = animateTabPlayhead(container, res.activeStepX, toX, glideMs);
+    }
+    return hasRealDom;
+  }
+
+  /**
+   * Effortlessly toggles the 3-Lane SVG Fretboard between Zoomed (active frets) and Full Neck (0–15)
+   * with a smooth 420ms viewBox zoom animation.
+   */
+  toggleFullNeck(forceFull = null) {
+    const next = typeof forceFull === 'boolean' ? forceFull : !this.faFullNeck;
+    const mode = this.getAppState().appMode;
+    const activeContainer =
+      mode === 'practice' ? this.practiceContainer : mode === 'play' ? this.playContainer : null;
+
+    // Capture live viewBox mid-flight so rapid toggles reverse smoothly without snapping
+    const liveSvg = activeContainer?.querySelector?.('#faBoardSvg');
+    if (liveSvg && typeof liveSvg.getAttribute === 'function') {
+      const cur = (liveSvg.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+      if (cur.length === 4 && cur.every(Number.isFinite)) {
+        this.lastBoardViewBox = cur;
+      }
+    }
+
+    this.faFullNeck = next;
+    this.playShowNeck = next;
+    this.practiceShowNeck = next;
+    try { localStorage.setItem('gms.playNeck', next ? 'show' : 'hide'); } catch {}
+    this.onFullNeckChange?.(next);
+
+    if (mode === 'practice') {
+      this.renderPractice();
+    } else if (mode === 'play') {
+      if (!this.playShowTab || this.songWorkbench.getActiveSong()?.kind === 'audio') {
+        this.onModeChange?.('play');
+      } else {
+        this.renderPlay();
+      }
+    }
+  }
+
+  /**
+   * Called when Play advances to a new bar during playback. If the bar is inside the currently
+   * rendered 4-bar Follow-Along window, updates the header & bar strip in-place so the SVG TAB
+   * playhead and fretboard never flicker or tear down mid-song!
+   */
+  syncPlayBarInPlace() {
+    if (this.getAppState().appMode !== 'play') return false;
+    const song = this.songWorkbench.getActiveSong();
+    const seq = this.followAlongSeq;
+    const activeBarIdx = this.songWorkbench.activeBarIdx;
+    const svgEl = this.playContainer?.querySelector?.('#faBoardSvg');
+    const inCurrentWindow =
+      Boolean(svgEl && typeof svgEl.getAttribute === 'function') &&
+      this.playShowTab &&
+      song?.kind !== 'audio' &&
+      seq?.kind === 'song' &&
+      seq.groups?.some(g => g.barIdx === activeBarIdx);
+
+    if (!this.songWorkbench.isPlaying || !inCurrentWindow) {
+      this.renderPlay();
+      return false;
+    }
+
+    const activeBar = song.bars[activeBarIdx] || song.bars[0];
+    const position = playPosition(this.songWorkbench, song, this.playShowNeck);
+    const [, nextBarIdx] = passageIndices(position, song);
+    const nextBar = song.bars[nextBarIdx] || activeBar;
+
+    const giant = this.playContainer.querySelector('#playGiantChord');
+    const nextEl = this.playContainer.querySelector('#playNextChord');
+    const nowLbl = this.playContainer.querySelector('.play-now-box .play-box-label');
+    const nextLbl = this.playContainer.querySelector('.play-next-box .play-box-label');
+    if (giant) giant.textContent = activeBar.chord.symbol;
+    if (nextEl) nextEl.textContent = nextBar.chord.symbol;
+    if (nowLbl) nowLbl.textContent = `NOW PLAYING · BAR ${activeBar.barNum}`;
+    if (nextLbl) nextLbl.textContent = `COMING NEXT · BAR ${nextBar.barNum}`;
+    this.playContainer.querySelectorAll('[data-play-bar]').forEach(el => {
+      el.classList.toggle('active-bar', Number(el.dataset.playBar) === activeBarIdx);
+    });
+    return true;
   }
 
   /**
@@ -346,13 +491,17 @@ export class PersonalStudioController {
     });
 
     const mode = fromMode || st.appMode;
-    if (mode === 'practice') this.renderPractice();
-    else if (mode === 'play') this.renderPlay();
+    const targetContainer = mode === 'practice' ? this.practiceContainer : mode === 'play' ? this.playContainer : null;
+    if (!this.updateFollowAlongLive(targetContainer, wrapped, 0)) {
+      if (mode === 'practice') this.renderPractice();
+      else if (mode === 'play') this.renderPlay();
+    }
     if (this.onRenderFretboard) this.onRenderFretboard();
   }
 
   /**
-   * Auditions one chunk (Lane 1 / Lane 2 / Fast lane, or Bar 1 / Bar 2, or Phrase 1) sequentially.
+   * Auditions one chunk (Lane 1 / Lane 2 / Fast lane, or Bar 1 / Bar 2, or Phrase 1) sequentially
+   * with smooth 60fps playhead glide!
    */
   playFollowAlongGroup(groupIdx, fromMode = null) {
     const seq = this.followAlongSeq;
@@ -364,6 +513,7 @@ export class PersonalStudioController {
     const bpm = this.practiceItem?.bpm || this.songWorkbench?.getActiveSong()?.bpm || 72;
     const stepMs = Math.max(190, Math.round((60 / Math.max(40, bpm)) * 500));
     const mode = fromMode || this.getAppState().appMode;
+    const targetContainer = mode === 'practice' ? this.practiceContainer : mode === 'play' ? this.playContainer : null;
 
     group.stepIndices.forEach((sIdx, i) => {
       const tid = setTimeout(() => {
@@ -373,8 +523,11 @@ export class PersonalStudioController {
         step.notes.forEach((n, ni) => {
           if (this.playNote) this.playNote(n.midi, ni * 0.02, 1.1, 0.24, { s: n.s, f: n.f });
         });
-        if (mode === 'practice') this.renderPractice();
-        else if (mode === 'play') this.renderPlay();
+        const glide = i < group.stepIndices.length - 1 ? Math.round(stepMs * 0.94) : 0;
+        if (!this.updateFollowAlongLive(targetContainer, sIdx, glide)) {
+          if (mode === 'practice') this.renderPractice();
+          else if (mode === 'play') this.renderPlay();
+        }
       }, i * stepMs);
       this.followAlongTimers.push(tid);
     });
@@ -394,7 +547,7 @@ export class PersonalStudioController {
   }
 
   /**
-   * Schedules an interactive 3-Lane Arpeggio playback pass (with optional Up & back down + Loop).
+   * Schedules an interactive 3-Lane Arpeggio playback pass (with smooth playhead glide + Up & back down + Loop).
    */
   scheduleThreeLanePass() {
     if (!this.practicePlaying || this.practicePaused || !this.practiceItem || this.practiceItem.kind !== 'lanes') return;
@@ -424,7 +577,8 @@ export class PersonalStudioController {
         step.notes.forEach(n => {
           if (this.playNote) this.playNote(n.midi, 0, Math.max(0.45, noteMs / 800), 0.25, { s: n.s, f: n.f });
         });
-        this.renderPractice();
+        const glide = idx < seq.steps.length - 1 ? Math.round(noteMs * 0.94) : Math.round(noteMs * 0.6);
+        this.updateFollowAlongLive(this.practiceContainer, idx, glide);
       }, idx * noteMs);
       this.practiceLickTimers.push(tid);
     });
@@ -580,13 +734,21 @@ export class PersonalStudioController {
       this.strumNotes(model.playableVoicing, (60 / item.bpm) * 3.2, 0.21, 0.01);
     }
 
-    // Update live beat dots + active chord card in practice view without full DOM rebuild
+    // Update live beat dots + active chord card + Follow-Along playhead & fretboard in-place!
     this.practiceContainer?.querySelectorAll('[data-practice-chord]').forEach(el => {
       el.classList.toggle('active-bar', Number(el.dataset.practiceChord) === st.activeChordIdx);
     });
     this.practiceContainer?.querySelectorAll('[data-practice-beat-dot]').forEach(el => {
       el.classList.toggle('active', Number(el.dataset.practiceBeatDot) === this.practiceBeatInBar);
     });
+    if (this.followAlongSeq?.kind === 'changes') {
+      const grp = this.followAlongSeq.groups?.[st.activeChordIdx];
+      if (grp?.stepIndices?.length) {
+        const beatStep = grp.stepIndices[Math.min(this.practiceBeatInBar, grp.stepIndices.length - 1)];
+        this.followAlongStepIdx = beatStep;
+        this.updateFollowAlongLive(this.practiceContainer, beatStep, Math.round((60000 / item.bpm) * 0.94));
+      }
+    }
 
     if (this.onRenderFretboard) this.onRenderFretboard();
 
@@ -624,6 +786,17 @@ export class PersonalStudioController {
           const cn = lick.notes[sIdx];
           el.classList.toggle('playing', Boolean(cn && Math.abs(cn.beat - n.beat) < 0.03));
         });
+        if (this.followAlongSeq?.kind === 'lick') {
+          const faIdx = this.followAlongSeq.steps.findIndex(s => Math.abs((s.beat ?? -99) - n.beat) < 0.03);
+          if (faIdx >= 0) {
+            this.followAlongStepIdx = faIdx;
+            const nextStep = this.followAlongSeq.steps[faIdx + 1];
+            const glideMs = nextStep
+              ? Math.max(90, Math.round(((nextStep.beat ?? n.beat) - n.beat) * beatSec * 940))
+              : Math.round(durSec * 700);
+            this.updateFollowAlongLive(this.practiceContainer, faIdx, glideMs);
+          }
+        }
       }, Math.round(delaySec * 1000));
       this.practiceLickTimers.push(tid);
     });
@@ -796,7 +969,7 @@ export class PersonalStudioController {
             <p class="fa-caption">${changeSeq.caption}</p>
           </div>
           <div class="fa-bottom-grid">
-            ${renderZoomedLaneFretboard(changeSeq, activeStepForChange)}
+            ${renderZoomedLaneFretboard(changeSeq, activeStepForChange, { fullNeck: this.faFullNeck, startViewBox: this.lastBoardViewBox })}
             ${renderNowPlayingCard(changeSeq, activeStepForChange, `<strong>Next Move:</strong> ${escapeText(cueLine)}`)}
           </div>
         </div>
@@ -842,7 +1015,7 @@ export class PersonalStudioController {
             <p class="fa-caption">${laneSeq.caption}</p>
           </div>
           <div class="fa-bottom-grid">
-            ${renderZoomedLaneFretboard(laneSeq, activeIdx)}
+            ${renderZoomedLaneFretboard(laneSeq, activeIdx, { fullNeck: this.faFullNeck, startViewBox: this.lastBoardViewBox })}
             ${renderNowPlayingCard(
               laneSeq,
               activeIdx,
@@ -869,7 +1042,7 @@ export class PersonalStudioController {
             <p class="fa-caption">${lickSeq?.caption || ''}</p>
           </div>
           <div class="fa-bottom-grid">
-            ${renderZoomedLaneFretboard(lickSeq, activeIdx)}
+            ${renderZoomedLaneFretboard(lickSeq, activeIdx, { fullNeck: this.faFullNeck, startViewBox: this.lastBoardViewBox })}
             ${renderNowPlayingCard(lickSeq, activeIdx, `<strong>${escapeText(lick.practice.title)}:</strong> ${escapeText(lick.practice.steps)}`)}
           </div>
         </div>
@@ -896,7 +1069,7 @@ export class PersonalStudioController {
               .join('')}
             <button type="button" class="${item.kind === 'lanes' ? 'active-preset' : ''}" id="openThreeLanesBtn">3-Lane Arpeggios</button>
             <button type="button" data-open-library="${item.kind === 'lick' ? 'licks' : 'songs'}">Change ${item.kind === 'lick' ? 'phrase' : 'song'}</button>
-            ${item.kind === 'changes' ? `<button type="button" id="practiceNeckBtn" aria-pressed="${this.practiceShowNeck}">${this.practiceShowNeck ? 'Hide neck' : 'Full neck'}</button>` : ''}
+            <button type="button" id="practiceNeckBtn" class="${this.faFullNeck ? 'active-toggle' : ''}" aria-pressed="${this.faFullNeck}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full neck'}</button>
           </div>
 
         <!-- ONE Single Unified Transport Strip -->
@@ -930,6 +1103,7 @@ export class PersonalStudioController {
       </div>
     `;
     this.updatePracticeTempoControls();
+    this.syncBoardZoom(this.practiceContainer, this.followAlongSeq);
   }
 
   // ============================================================================
@@ -1078,7 +1252,7 @@ export class PersonalStudioController {
       <!-- Quiet On-Demand Layer Toggles (Keep Stage Calm Until You Want More!) -->
       <div class="play-layer-toggles">
         <button type="button" data-play-toggle="tab" class="${this.playShowTab ? 'active-toggle' : ''}">${this.playShowTab ? 'Hide Follow-Along' : 'Follow-Along TAB & Neck'}</button>
-        <button type="button" data-play-toggle="neck" class="${this.playShowNeck ? 'active-toggle' : ''}">${this.playShowNeck ? 'Hide full neck' : 'Full 15-fret neck'}</button>
+        <button type="button" data-play-toggle="neck" class="${this.faFullNeck ? 'active-toggle' : ''}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full 15-fret neck'}</button>
         <button type="button" data-play-toggle="import" class="${this.playShowImport ? 'active-toggle' : ''}">Import .gp / MP3</button>
         <button type="button" data-play-toggle="mirror" class="${this.playShowMirror ? 'active-toggle' : ''}">Style Mirror</button>
         <details class="tone-note"><summary>Sound setup</summary>${escapeText(song.sparkToneTip || '')}</details>
@@ -1110,7 +1284,7 @@ export class PersonalStudioController {
                     <p class="fa-caption">${playSeq?.caption || ''}</p>
                   </div>
                   <div class="fa-bottom-grid">
-                    ${renderZoomedLaneFretboard(playSeq, activePlayStep)}
+                    ${renderZoomedLaneFretboard(playSeq, activePlayStep, { fullNeck: this.faFullNeck, startViewBox: this.lastBoardViewBox })}
                     ${renderNowPlayingCard(playSeq, activePlayStep)}
                   </div>
                 </div>
@@ -1151,7 +1325,9 @@ export class PersonalStudioController {
           : ''
       }
     `;
-
+    if (this.playShowTab && song.kind !== 'audio') {
+      this.syncBoardZoom(this.playContainer, this.followAlongSeq);
+    }
   }
 
   // ============================================================================
@@ -1419,8 +1595,12 @@ export class PersonalStudioController {
         return;
       }
       if (target.closest('#practiceNeckBtn')) {
-        this.practiceShowNeck = !this.practiceShowNeck;
-        this.onModeChange?.('practice');
+        this.toggleFullNeck();
+        return;
+      }
+      const faNeckMode = target.closest('[data-fa-neck-mode]');
+      if (faNeckMode) {
+        this.toggleFullNeck(faNeckMode.dataset.faNeckMode === 'full');
         return;
       }
       if (target.closest('#practiceStartBtn')) {
@@ -1592,17 +1772,6 @@ export class PersonalStudioController {
         return;
       }
 
-      const playFaStep = target.closest('[data-fa-step]');
-      if (playFaStep) {
-        this.selectFollowAlongStep(Number(playFaStep.dataset.faStep), 'play');
-        return;
-      }
-      const playFaGroup = target.closest('[data-fa-play-group]');
-      if (playFaGroup) {
-        this.playFollowAlongGroup(Number(playFaGroup.dataset.faPlayGroup), 'play');
-        return;
-      }
-
       const libBtn = target.closest('[data-open-library]');
       if (libBtn) {
         this.openLibrary(libBtn.dataset.openLibrary || 'licks');
@@ -1741,13 +1910,19 @@ export class PersonalStudioController {
       if (toggleBtn) {
         const which = toggleBtn.dataset.playToggle;
         if (which === 'neck') {
-          this.playShowNeck = !this.playShowNeck;
-          try { localStorage.setItem('gms.playNeck', this.playShowNeck ? 'show' : 'hide'); } catch {}
-          if (this.onModeChange) this.onModeChange('play');
-        } else if (which === 'tab') this.playShowTab = !this.playShowTab;
-        else if (which === 'import') this.playShowImport = !this.playShowImport;
+          this.toggleFullNeck();
+          return;
+        } else if (which === 'tab') {
+          this.playShowTab = !this.playShowTab;
+          this.onModeChange?.('play');
+        } else if (which === 'import') this.playShowImport = !this.playShowImport;
         else if (which === 'mirror') this.playShowMirror = !this.playShowMirror;
         this.renderPlay();
+        return;
+      }
+      const playNeckMode = target.closest('[data-fa-neck-mode]');
+      if (playNeckMode) {
+        this.toggleFullNeck(playNeckMode.dataset.faNeckMode === 'full');
         return;
       }
 
