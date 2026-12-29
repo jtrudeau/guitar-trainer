@@ -1263,6 +1263,7 @@
     <main class="detail-workspace" data-view="playbook">
       <!-- New Clean 3-Mode Panels (My Path · Practice · Play) -->
       <section id="myPathPanel" class="personal-panel" hidden></section>
+      <section id="ytBackingDock" class="personal-panel yt-dock-panel" hidden></section>
       <section id="practiceRoomPanel" class="personal-panel" hidden></section>
       <section id="playStagePanel" class="personal-panel" hidden></section>
 
@@ -2713,6 +2714,7 @@
     pathContainer: document.getElementById('myPathPanel'),
     practiceContainer: document.getElementById('practiceRoomPanel'),
     playContainer: document.getElementById('playStagePanel'),
+    ytDockContainer: document.getElementById('ytBackingDock'),
     libraryModal: document.getElementById('libraryModal'),
     masteryStore,
     songWorkbench,
@@ -2933,9 +2935,11 @@
     }
 
     const myPathPanel = document.getElementById('myPathPanel');
+    const ytDock = document.getElementById('ytBackingDock');
     const practicePanel = document.getElementById('practiceRoomPanel');
     const playPanel = document.getElementById('playStagePanel');
     if (myPathPanel) myPathPanel.hidden = mode !== 'path';
+    if (ytDock) ytDock.hidden = !((mode === 'practice' || mode === 'play') && Boolean(personalStudio?.showYouTubeBacking));
     if (practicePanel) practicePanel.hidden = mode !== 'practice';
     if (playPanel) playPanel.hidden = mode !== 'play';
 

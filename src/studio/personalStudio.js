@@ -19,7 +19,14 @@ import {
 } from '../state/masteryStore.js';
 import { STYLE_CATEGORIES, LICKS_BY_STYLE } from '../lessons/licksLibrary.js';
 import { LESSONS_BY_STAGE } from '../lessons/curriculum.js';
-import { analyzeNoteAgainstChord } from '../songs/chordParser.js';
+import { analyzeNoteAgainstChord, parseChordProgressionText } from '../songs/chordParser.js';
+import {
+  YouTubeBackingController,
+  renderYouTubeBackingPanel,
+  renderYouTubeHeaderHtml,
+  renderYouTubeControlsHtml,
+  parseTimecode
+} from './youtubeBacking.js';
 import { escapeText } from '../songs/songWorkbench.js';
 import { chordLabel, gripDiagrams, motionCue } from './score.js';
 import { playPosition, passageIndices, practicePassage, rememberLocalSong, localSongLink } from './passage.js';
@@ -50,6 +57,7 @@ export class PersonalStudioController {
     pathContainer,
     practiceContainer,
     playContainer,
+    ytDockContainer,
     libraryModal,
     masteryStore,
     songWorkbench,
@@ -75,6 +83,7 @@ export class PersonalStudioController {
     this.pathContainer = pathContainer;
     this.practiceContainer = practiceContainer;
     this.playContainer = playContainer;
+    this.ytDockContainer = ytDockContainer || null;
     this.libraryModal = libraryModal;
     this.masteryStore = masteryStore;
     this.songWorkbench = songWorkbench;
@@ -154,6 +163,18 @@ export class PersonalStudioController {
     this.cancelPlayhead = null;
 
     // Play Stage clean drawer toggles
+    this.showYouTubeBacking = false;
+    this.youtubeBacking = new YouTubeBackingController({
+      onStateChange: () => this.renderYouTubeDock(),
+      onPlaying: () => {
+        // Automatically stop built-in synth/band so YouTube drives the real backing track cleanly!
+        if (this.songWorkbench?.isPlaying) this.songWorkbench.stop();
+        if (this.practicePlaying) this.stopPractice(true);
+        if (this.onLiveReadout) {
+          this.onLiveReadout('▶ Jamming with YouTube Backing Track — built-in band muted');
+        }
+      }
+    });
     this.practiceShowNeck = false;
     this.playShowNeck = false;
     try {
@@ -352,6 +373,66 @@ export class PersonalStudioController {
     if (this.cancelPlayhead) {
       this.cancelPlayhead();
       this.cancelPlayhead = null;
+    }
+  }
+
+  /**
+   * Toggles the persistent YouTube Backing Track dock in Play or Practice without tearing down the iframe!
+   */
+  toggleYouTubeBacking(forceOpen = null) {
+    this.showYouTubeBacking = typeof forceOpen === 'boolean' ? forceOpen : !this.showYouTubeBacking;
+    this.renderYouTubeDock();
+    const mode = this.getAppState().appMode;
+    if (mode === 'practice') this.renderPractice();
+    else if (mode === 'play') this.renderPlay();
+  }
+
+  /**
+   * Renders or updates the persistent sibling `#ytBackingDock` while keeping `#ytPlayerSlot`'s iframe alive!
+   */
+  renderYouTubeDock() {
+    const dock = this.ytDockContainer;
+    if (!dock) return;
+    const mode = this.getAppState().appMode;
+    const allowed = mode === 'practice' || mode === 'play';
+    const song = mode === 'play' ? this.songWorkbench.getActiveSong() : this.getActiveSong();
+    const contextKey = song?.id || 'default-jam';
+    this.youtubeBacking.syncContext(contextKey);
+
+    dock.hidden = !(allowed && this.showYouTubeBacking);
+    if (dock.hidden) return;
+
+    const pItem = mode === 'practice' ? this.practiceItem : null;
+    const hasCard = Boolean(dock.querySelector?.('#ytBackingCard'));
+    if (!hasCard) {
+      dock.innerHTML = renderYouTubeBackingPanel({
+        yt: this.youtubeBacking,
+        song,
+        practiceItem: pItem,
+        escapeText
+      });
+    } else {
+      const headerSlot = dock.querySelector('#ytHeaderSlot');
+      const stageGrid = dock.querySelector('#ytStageGrid');
+      const controlsSlot = dock.querySelector('#ytControlsSlot');
+      const activeId = typeof document !== 'undefined' ? document.activeElement?.id : '';
+      if (headerSlot && activeId !== 'ytUrlInput') {
+        headerSlot.innerHTML = renderYouTubeHeaderHtml({
+          yt: this.youtubeBacking,
+          song,
+          practiceItem: pItem,
+          escapeText
+        });
+      }
+      if (stageGrid) stageGrid.hidden = !this.youtubeBacking.videoId;
+      if (controlsSlot && this.youtubeBacking.videoId && !['ytLoopAInput', 'ytLoopBInput', 'ytCustomChordsInput'].includes(activeId)) {
+        controlsSlot.innerHTML = renderYouTubeControlsHtml({ yt: this.youtubeBacking });
+      }
+    }
+
+    if (this.youtubeBacking.videoId) {
+      const playerSlot = dock.querySelector?.('#ytPlayerSlot');
+      if (playerSlot) this.youtubeBacking.mountInto(playerSlot);
     }
   }
 
@@ -1054,7 +1135,7 @@ export class PersonalStudioController {
       <div class="practice-room-card">
         <div class="practice-header">
           <div>
-            <h2>${item.kind === 'changes' ? escapeText(activeSong.title) : escapeText(item.title)}</h2>
+            <h2>${item.kind === 'changes' && !item.isCustomJam ? escapeText(activeSong.title) : escapeText(item.title)}</h2>
             <p>${item.kind === 'changes' ? grip.label : 'Phrase'} · Target ${item.targetBpm} BPM${m.sessionsCount ? ' · '+ badge.label : ''}</p>
           </div>
           ${point ? `<div class="practice-return">
@@ -1069,6 +1150,7 @@ export class PersonalStudioController {
               )
               .join('')}
             <button type="button" class="${item.kind === 'lanes' ? 'active-preset' : ''}" id="openThreeLanesBtn">3-Lane Arpeggios</button>
+            <button type="button" id="practiceYoutubeBtn" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Jam along with a real YouTube backing track (with 0.5×–1.0× speed & A–B loop)">▶ YouTube Backing${this.youtubeBacking.videoId ? ' ●' : ''}</button>
             <button type="button" data-open-library="${item.kind === 'lick' ? 'licks' : 'songs'}">Change ${item.kind === 'lick' ? 'phrase' : 'song'}</button>
             <button type="button" id="practiceNeckBtn" class="${this.faFullNeck ? 'active-toggle' : ''}" aria-pressed="${this.faFullNeck}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full neck'}</button>
           </div>
@@ -1105,6 +1187,7 @@ export class PersonalStudioController {
     `;
     this.updatePracticeTempoControls();
     this.syncBoardZoom(this.practiceContainer, this.followAlongSeq);
+    this.renderYouTubeDock();
   }
 
   // ============================================================================
@@ -1256,6 +1339,7 @@ export class PersonalStudioController {
       <div class="play-layer-toggles">
         <button type="button" data-play-toggle="tab" class="${this.playShowTab ? 'active-toggle' : ''}">${this.playShowTab ? 'Hide Follow-Along' : 'Follow-Along TAB & Neck'}</button>
         <button type="button" data-play-toggle="neck" class="${this.faFullNeck ? 'active-toggle' : ''}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full 15-fret neck'}</button>
+        <button type="button" data-play-toggle="youtube" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Embed any YouTube backing track with speed & A–B looping">▶ YouTube Backing${this.youtubeBacking.videoId ? ' ●' : ''}</button>
         <button type="button" data-play-toggle="import" class="${this.playShowImport ? 'active-toggle' : ''}">Import .gp / MP3</button>
         <button type="button" data-play-toggle="mirror" class="${this.playShowMirror ? 'active-toggle' : ''}">Style Mirror</button>
         <details class="tone-note"><summary>Sound setup</summary>${escapeText(song.sparkToneTip || '')}</details>
@@ -1331,6 +1415,7 @@ export class PersonalStudioController {
     if (this.playShowTab && song.kind !== 'audio') {
       this.syncBoardZoom(this.playContainer, this.followAlongSeq);
     }
+    this.renderYouTubeDock();
   }
 
   // ============================================================================
@@ -1621,6 +1706,10 @@ export class PersonalStudioController {
       }
       if (target.closest('#practiceNeckBtn')) {
         this.toggleFullNeck();
+        return;
+      }
+      if (target.closest('#practiceYoutubeBtn')) {
+        this.toggleYouTubeBacking();
         return;
       }
       const faNeckMode = target.closest('[data-fa-neck-mode]');
@@ -1937,6 +2026,9 @@ export class PersonalStudioController {
         if (which === 'neck') {
           this.toggleFullNeck();
           return;
+        } else if (which === 'youtube') {
+          this.toggleYouTubeBacking();
+          return;
         } else if (which === 'tab') {
           this.playShowTab = !this.playShowTab;
           this.onModeChange?.('play');
@@ -1994,6 +2086,109 @@ export class PersonalStudioController {
       const libBtn = target.closest('[data-open-library]');
       if (libBtn) {
         this.openLibrary(libBtn.dataset.openLibrary || 'songs');
+      }
+    });
+
+    // Persistent YouTube Backing Track Dock events
+    this.ytDockContainer?.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && e.target.id === 'ytUrlInput') {
+        e.preventDefault();
+        this.youtubeBacking.loadFromInput(e.target.value);
+        this.renderYouTubeDock();
+      } else if (e.key === 'Enter' && e.target.id === 'ytCustomChordsInput') {
+        e.preventDefault();
+        this.ytDockContainer.querySelector('#ytApplyChordsBtn')?.click();
+      }
+    });
+
+    this.ytDockContainer?.addEventListener('change', e => {
+      if (e.target.id === 'ytLoopAInput' || e.target.id === 'ytLoopBInput') {
+        const aEl = this.ytDockContainer.querySelector('#ytLoopAInput');
+        const bEl = this.ytDockContainer.querySelector('#ytLoopBInput');
+        const aVal = parseTimecode(aEl?.value);
+        const bVal = parseTimecode(bEl?.value);
+        this.youtubeBacking.setLoopPoints(aVal, bVal, aVal !== null && bVal !== null);
+      }
+    });
+
+    this.ytDockContainer?.addEventListener('click', e => {
+      const target = e.target;
+      if (target.closest('#ytCloseDockBtn')) {
+        this.toggleYouTubeBacking(false);
+        return;
+      }
+      if (target.closest('#ytLoadBtn')) {
+        const inp = this.ytDockContainer.querySelector('#ytUrlInput');
+        if (inp) {
+          this.youtubeBacking.loadFromInput(inp.value);
+          const mode = this.getAppState().appMode;
+          if (mode === 'practice') this.renderPractice();
+          else if (mode === 'play') this.renderPlay();
+        }
+        return;
+      }
+      if (target.closest('#ytRemoveBtn')) {
+        this.youtubeBacking.clearTrack();
+        const mode = this.getAppState().appMode;
+        if (mode === 'practice') this.renderPractice();
+        else if (mode === 'play') this.renderPlay();
+        return;
+      }
+      const speedBtn = target.closest('[data-yt-speed]');
+      if (speedBtn) {
+        this.youtubeBacking.setSpeed(Number(speedBtn.dataset.ytSpeed));
+        return;
+      }
+      const capBtn = target.closest('[data-yt-capture]');
+      if (capBtn) {
+        this.youtubeBacking.capturePoint(capBtn.dataset.ytCapture);
+        return;
+      }
+      if (target.closest('#ytLoopToggleBtn')) {
+        const aEl = this.ytDockContainer.querySelector('#ytLoopAInput');
+        const bEl = this.ytDockContainer.querySelector('#ytLoopBInput');
+        const aVal = parseTimecode(aEl?.value);
+        const bVal = parseTimecode(bEl?.value);
+        if (aVal !== null && bVal !== null && !this.youtubeBacking.loopEnabled) {
+          this.youtubeBacking.setLoopPoints(aVal, bVal, true);
+        } else {
+          this.youtubeBacking.toggleLoop();
+        }
+        return;
+      }
+      if (target.closest('#ytLoopClearBtn')) {
+        this.youtubeBacking.clearLoop();
+        return;
+      }
+      if (target.closest('#ytApplyChordsBtn')) {
+        const inp = this.ytDockContainer.querySelector('#ytCustomChordsInput');
+        const parsed = parseChordProgressionText(inp?.value || '');
+        if (!parsed.length) {
+          this.youtubeBacking.error = 'Enter chords separated by | or spaces, e.g. Am | F | C | G.';
+          this.renderYouTubeDock();
+          return;
+        }
+        this.youtubeBacking.error = '';
+        const chords = parsed.slice(0, 4).map(c => ({ r: c.r, q: c.q }));
+        const label = parsed.slice(0, 4).map(c => c.symbol).join(' → ');
+        this.loadPracticeItem(
+          {
+            id: `skill:yt-jam:${chords.map(c => `${c.r}${c.q}`).join('-')}`,
+            kind: 'changes',
+            isCustomJam: true,
+            title: `YouTube Jam: ${label}`,
+            subtitle: 'Custom chord map synced with your YouTube backing track',
+            chords,
+            anchorFret: 5,
+            startBpm: 76,
+            targetBpm: 96,
+            groovePattern: 'neosoul'
+          },
+          null
+        );
+        this.onModeChange?.('practice');
+        this.renderPractice();
+        return;
       }
     });
 
