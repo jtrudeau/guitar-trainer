@@ -96,7 +96,7 @@ test('inferChordFromMidiNotes infers chords from raw MIDI sets and analyzes harm
 });
 
 test('STARTER_SONGS are valid and parseGuitarProBytes parses alphaTex/Guitar Pro scores cleanly', async () => {
-  assert.equal(STARTER_SONGS.length, 4);
+  assert.equal(STARTER_SONGS.length, 16);
   for (const s of STARTER_SONGS) {
     assert.ok(s.bars.length >= 4);
     assert.ok(s.sections.length >= 2);

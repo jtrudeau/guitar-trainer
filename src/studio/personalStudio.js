@@ -23,7 +23,7 @@ import { analyzeNoteAgainstChord } from '../songs/chordParser.js';
 import { escapeText } from '../songs/songWorkbench.js';
 import { chordLabel, gripDiagrams, motionCue } from './score.js';
 import { playPosition, passageIndices, practicePassage, rememberLocalSong, localSongLink } from './passage.js';
-import { renderBarsToAsciiTab } from '../songs/songLibrary.js';
+import { renderBarsToAsciiTab, SONG_LANES } from '../songs/songLibrary.js';
 import {
   buildThreeLaneTriadSequence,
   buildChordChangeSequence,
@@ -166,6 +166,7 @@ export class PersonalStudioController {
 
     // Library modal tab
     this.libraryTab = 'songs'; // 'songs' | 'licks' | 'lab' | 'workout'
+    this.librarySongLane = 'all';
     this.libraryQuery = '';
 
     this.bindEvents();
@@ -1159,9 +1160,11 @@ export class PersonalStudioController {
         <div>
           <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
             <span class="pane-kicker">${escapeText(song.artistStyle)}</span>
+            ${song.level ? `<span class="fa-level-badge">${escapeText(song.level)}</span>` : ''}
             ${songMastery.sessionsCount ? `<span class="mastery-pill">${badge.label}</span>` : ''}
           </div>
           <h2>${escapeText(song.title)}</h2>
+          ${song.unlocks ? `<div class="fa-song-unlock-line">Unlocks: ${escapeText(song.unlocks)}</div>` : ''}
         </div>
         <div class="play-header-actions">
           <button type="button" data-open-library="songs">Switch Song</button>
@@ -1357,12 +1360,30 @@ export class PersonalStudioController {
 
     let bodyHtml = '';
     if (this.libraryTab === 'songs') {
-      const filtered = songs.filter(
-        s => !q || `${s.title} ${s.artistStyle} ${s.keyLabel}`.toLowerCase().includes(q)
+      const activeLane = this.librarySongLane || 'all';
+      const filtered = songs.filter(s => {
+        const laneOk = activeLane === 'all' || (s.lane || 'other') === activeLane;
+        const textOk =
+          !q ||
+          `${s.title} ${s.artistStyle} ${s.keyLabel} ${s.unlocks || ''} ${s.level || ''} ${s.lane || ''}`
+            .toLowerCase()
+            .includes(q);
+        return laneOk && textOk;
+      });
+      const laneCounts = Object.fromEntries(
+        SONG_LANES.map(ln => [
+          ln.id,
+          ln.id === 'all' ? songs.length : songs.filter(s => s.lane === ln.id).length
+        ])
       );
       bodyHtml = `
+        <div class="lib-lane-pills" role="group" aria-label="Filter songs by musical lane">
+          ${SONG_LANES.map(
+            ln => `<button type="button" class="lib-lane-pill ${activeLane === ln.id ? 'is-active' : ''}" data-lib-lane="${ln.id}">${escapeText(ln.label)} <span>${laneCounts[ln.id] || 0}</span></button>`
+          ).join('')}
+        </div>
         <div class="lib-list">
-          ${!filtered.length ? '<p>No songs found. <button type="button" data-lib-clear>Clear search</button></p>' : ''}
+          ${!filtered.length ? '<p>No songs found. <button type="button" data-lib-clear>Clear filter</button></p>' : ''}
           ${filtered
             .map(s => {
               const m = getItemMastery(this.masteryStore, `song:${s.id}`, s.bpm);
@@ -1370,9 +1391,13 @@ export class PersonalStudioController {
               return `
                 <div class="lib-row">
                   <div>
-                    <strong>${escapeText(s.title)}</strong>
-                    ${m.sessionsCount ? `<span class="mastery-pill" style="margin-left:8px;">${b.label}</span>` : ''}
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <strong>${escapeText(s.title)}</strong>
+                      ${s.level ? `<span class="fa-level-badge">${escapeText(s.level)}</span>` : ''}
+                      ${m.sessionsCount ? `<span class="mastery-pill">${b.label}</span>` : ''}
+                    </div>
                     <div class="lib-row-sub">${escapeText(s.artistStyle)} · ${escapeText(s.keyLabel)} · ${s.bpm} BPM</div>
+                    ${s.unlocks ? `<div class="lib-row-unlock"><strong>Unlocks:</strong> ${escapeText(s.unlocks)}</div>` : ''}
                   </div>
                   <div class="lib-row-actions">
                     <button type="button" data-lib-practice-song="${s.id}" ${s.kind === 'audio' && !s.chartConfirmed ? 'hidden' : ''}>Practice</button>
@@ -2013,8 +2038,15 @@ export class PersonalStudioController {
       }
       if (target.closest('[data-lib-clear]')) {
         this.libraryQuery = '';
+        this.librarySongLane = 'all';
         this.renderLibraryModal();
         this.libraryModal.querySelector('#libModalSearch')?.focus();
+        return;
+      }
+      const laneBtn = target.closest('[data-lib-lane]');
+      if (laneBtn) {
+        this.librarySongLane = laneBtn.dataset.libLane || 'all';
+        this.renderLibraryModal();
         return;
       }
       const tabBtn = target.closest('[data-lib-tab]');

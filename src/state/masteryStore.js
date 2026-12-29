@@ -164,14 +164,14 @@ export function getSongUnlockSkills(song, store) {
   const chordNames = firstFour.map(b => b.chord?.symbol || 'C');
   const chordSeq = chordNames.join(' → ');
 
-  // Pair each starter song with a matching Style Book lick that unlocks its phrasing
+  // Pair each song with a matching Style Book lick that unlocks its phrasing
   const lickMatchMap = {
     'song-althea-mixolydian': { style: 'garcia', idx: 0 },
     'song-stormy-slow-blues': { style: 'blues', idx: 1 },
     'song-little-wing-soul': { style: 'farran', idx: 0 },
     'song-blackberry-bluegrass': { style: 'bluegrass', idx: 0 }
   };
-  const lickRef = lickMatchMap[song.id] || { style: 'blues', idx: 0 };
+  const lickRef = song.pairedLick || lickMatchMap[song.id] || { style: 'blues', idx: 0 };
   const matchedLick = (LICKS_BY_STYLE[lickRef.style] || [])[lickRef.idx] || LICKS_BY_STYLE.blues[0];
 
   const changeSkillId = `skill:changes:${song.id}`;
@@ -188,7 +188,9 @@ export function getSongUnlockSkills(song, store) {
       kind: 'changes',
       title: `Smooth Changes: ${chordSeq}`,
       subtitle: `Drill these 4 chords in one hand zone using ${grip.label}`,
-      why: `Locks in the exact chord transitions of "${song.title}" so you never hesitate on Beat 1.`,
+      why: song.unlocks
+        ? `Unlocks: ${song.unlocks}`
+        : `Locks in the exact chord transitions of "${song.title}" so you never hesitate on Beat 1.`,
       chords: firstFour.map(b => ({ r: b.chord.r, q: b.chord.q })),
       anchorFret: song.anchorFret || 5,
       startBpm: changeMastery.bestCleanBpm

@@ -5,6 +5,9 @@ import {
   parseChordProgressionText,
   inferChordFromMidiNotes
 } from './chordParser.js';
+import { NEXT_LEVEL_SONGS, SONG_LANES } from './nextLevelSongs.js';
+
+export { SONG_LANES };
 
 function bar(barNum, chordSym, events) {
   const parsed = parseChordSymbol(chordSym) || { r: 0, q: 'maj', symbol: chordSym, displayName: chordSym };
@@ -32,6 +35,10 @@ export const STARTER_SONGS = [
   {
     id: 'song-althea-mixolydian',
     kind: 'tab',
+    lane: 'jam',
+    level: 'Intermediate',
+    unlocks: 'Triad-driven Mixolydian lines & chromatic 2→b3→3 walk-ups',
+    pairedLick: { style: 'garcia', idx: 0 },
     title: 'Althea-Style Mixolydian Groove',
     artistStyle: 'Jerry Garcia / Grateful Dead',
     keyLabel: 'A Mixolydian (Bm → A → E → A)',
@@ -131,6 +138,10 @@ export const STARTER_SONGS = [
   {
     id: 'song-stormy-slow-blues',
     kind: 'tab',
+    lane: 'blues',
+    level: 'Intermediate',
+    unlocks: '1-fret guide-tone shifts (G7 → C9 → C#dim7) in 12/8',
+    pairedLick: { style: 'blues', idx: 1 },
     title: 'Stormy Slow Blues in G (12/8)',
     artistStyle: 'T-Bone Walker / B.B. King / Allman',
     keyLabel: 'G Blues (I7 → IV9 → #IVdim7 → I–vi–ii–V)',
@@ -222,6 +233,10 @@ export const STARTER_SONGS = [
   {
     id: 'song-little-wing-soul',
     kind: 'tab',
+    lane: 'soul',
+    level: 'Next-Level',
+    unlocks: 'Hendrix/Mayer triad hammer-ons (6th & 9th embellishments)',
+    pairedLick: { style: 'farran', idx: 0 },
     title: 'Slow-Burn Soul Ballad in Em',
     artistStyle: 'Hendrix / John Mayer / Alex Farran',
     keyLabel: 'E Minor / G Major (Em → G → Am → Em → Bm → Am → C → D)',
@@ -313,6 +328,10 @@ export const STARTER_SONGS = [
   {
     id: 'song-blackberry-bluegrass',
     kind: 'tab',
+    lane: 'acoustic',
+    level: 'Intermediate',
+    unlocks: 'Open-position flatpicking chord tones & the classic G-run',
+    pairedLick: { style: 'bluegrass', idx: 0 },
     title: 'Bluegrass Flatpicking Breakdown in G',
     artistStyle: 'Doc Watson / Tony Rice',
     keyLabel: 'G Major (G → D → C → G | C → G → A7 → D)',
@@ -418,7 +437,8 @@ export const STARTER_SONGS = [
         { beat: 3, dur: 1.0, notes: [{ s: 3, f: 0 }] }
       ])
     ]
-  }
+  },
+  ...NEXT_LEVEL_SONGS
 ];
 
 /**

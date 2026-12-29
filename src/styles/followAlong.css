@@ -376,3 +376,57 @@ body[data-app-mode="play"] .play-stage-controls button.primary:hover {
 @media (prefers-reduced-motion: reduce) {
   .fa-neck-dot.is-playing .fa-dot-ring { animation: none; }
 }
+
+/* Curated Song Library Lane Filters & Skill Unlock Badges */
+.lib-lane-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.lib-lane-pill {
+  padding: 5px 11px !important;
+  min-height: 32px !important;
+  border-radius: 999px !important;
+  border: 1px solid #cbd7d2 !important;
+  background: #f5f9f8 !important;
+  color: #21322c !important;
+  font: 600 .78rem var(--font-sans) !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.lib-lane-pill span {
+  font: 600 .7rem var(--font-mono);
+  opacity: .72;
+}
+.lib-lane-pill.is-active {
+  background: #0f766e !important;
+  border-color: #0f766e !important;
+  color: #ffffff !important;
+}
+.lib-lane-pill.is-active span { opacity: .9; }
+
+.fa-level-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #edf5f3;
+  border: 1px solid #c7ddd7;
+  color: #0f5f58;
+  font: 600 .7rem var(--font-mono);
+  letter-spacing: .02em;
+}
+.lib-row-unlock {
+  margin-top: 4px;
+  font-size: .79rem;
+  color: #0f5f58;
+}
+.fa-song-unlock-line {
+  margin-top: 4px;
+  font-size: .84rem;
+  color: #0f5f58;
+  font-weight: 500;
+}
