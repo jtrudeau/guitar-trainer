@@ -169,8 +169,11 @@ export function decodeCircleKey(keyIdx = 0) {
     chords: rec.degrees.map(deg => byDegree[deg])
   }));
 
+  const SHARP_NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+  const FLAT_NOTES  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const noteSpellings = k >= 7 ? FLAT_NOTES : SHARP_NOTES;
   const scaleIntervals = [0, 2, 4, 5, 7, 9, 11];
-  const scaleNotes = scaleIntervals.map(iv => NOTES[(wCenter.r + iv) % 12]);
+  const scaleNotes = scaleIntervals.map(iv => noteSpellings[(wCenter.r + iv) % 12]);
 
   return {
     keyIdx: k,
@@ -460,10 +463,10 @@ export function renderCircleOfFifthsSvg(keyIdx = 0, opts = {}) {
 
     const innerTextFill = isActiveMin ? '#1b1409' : w.idx === k ? '#ffffff' : isWin ? '#134a45' : '#647570';
 
-    const majPos = polarToCartesian(cx, cy, (rOuter + rMid) / 2 - 2, midDeg);
-    const majDegPos = polarToCartesian(cx, cy, rOuter - 15, midDeg);
-    const minPos = polarToCartesian(cx, cy, (rMid + rInner) / 2 + 1, midDeg);
-    const minDegPos = polarToCartesian(cx, cy, rInner + 14, midDeg);
+    const majPos = polarToCartesian(cx, cy, (rOuter + rMid) / 2 - 3, midDeg);
+    const majDegPos = polarToCartesian(cx, cy, rOuter - 13, midDeg);
+    const minPos = polarToCartesian(cx, cy, rMid - 18, midDeg);
+    const minDegPos = polarToCartesian(cx, cy, rInner + 11, midDeg);
 
     const majDeg = majorDegreeMap[w.idx] || '';
     const minDeg = minorDegreeMap[w.idx] || '';
@@ -482,9 +485,9 @@ export function renderCircleOfFifthsSvg(keyIdx = 0, opts = {}) {
           data-decoder-chord="${w.minorR}:min" data-decoder-minor-key="${w.idx}" role="button" tabindex="0"
           aria-label="${w.minorLabel} Minor${minDeg ? ` (${minDeg})` : ''}">
           <path d="${wedgePath(cx, cy, rInner, rMid, startDeg, endDeg)}" fill="${innerFill}" stroke="#ffffff" stroke-width="1.8"/>
-          <text x="${minPos.x.toFixed(1)}" y="${(minPos.y + 4).toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" font-family="var(--font-sans)" fill="${innerTextFill}">${w.minorLabel}</text>
-          ${minDeg ? `<text x="${minDegPos.x.toFixed(1)}" y="${(minDegPos.y + 3).toFixed(1)}" text-anchor="middle" font-size="8.8" font-weight="700" font-family="var(--font-mono)" fill="${isActiveMin ? '#3b2404' : w.idx === k ? '#c7f2eb' : '#0f766e'}">${minDeg}</text>` : ''}
-          ${isSongMin ? `<circle cx="${minPos.x.toFixed(1)}" cy="${(minPos.y - 11).toFixed(1)}" r="2.8" fill="#e59a28"/>` : ''}
+          <text x="${minPos.x.toFixed(1)}" y="${(minPos.y + 3.8).toFixed(1)}" text-anchor="middle" font-size="11.2" font-weight="700" font-family="var(--font-sans)" fill="${innerTextFill}">${w.minorLabel}</text>
+          ${minDeg ? `<text x="${minDegPos.x.toFixed(1)}" y="${(minDegPos.y + 3).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" font-family="var(--font-mono)" fill="${isActiveMin ? '#3b2404' : w.idx === k ? '#c7f2eb' : '#0f766e'}">${minDeg}</text>` : ''}
+          ${isSongMin ? `<circle cx="${minPos.x.toFixed(1)}" cy="${(minPos.y + 11).toFixed(1)}" r="2.6" fill="#e59a28"/>` : ''}
         </g>
       </g>
     `;
