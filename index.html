@@ -1027,6 +1027,7 @@
       <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
         <nav class="stage-tabs" aria-label="Studio modes">
           <button class="stage-tab active" data-app-mode="path">My Path</button>
+          <button class="stage-tab" data-app-mode="decoder">Decoder &amp; Gym</button>
           <button class="stage-tab" data-app-mode="practice">Practice</button>
           <button class="stage-tab" data-app-mode="play">Play</button>
         </nav>
@@ -1261,8 +1262,9 @@
 
     <!-- Right Workspace: Personal 3-Mode Studio OR Classic Theory Lab -->
     <main class="detail-workspace" data-view="playbook">
-      <!-- New Clean 3-Mode Panels (My Path · Practice · Play) -->
+      <!-- New Clean 4-Mode Panels (My Path · Decoder & Gym · Practice · Play) -->
       <section id="myPathPanel" class="personal-panel" hidden></section>
+      <section id="decoderGymPanel" class="personal-panel" hidden></section>
       <section id="ytBackingDock" class="personal-panel yt-dock-panel" hidden></section>
       <section id="practiceRoomPanel" class="personal-panel" hidden></section>
       <section id="playStagePanel" class="personal-panel" hidden></section>
@@ -1530,8 +1532,10 @@
   import { StyleMirrorEngine } from './src/analysis/styleMirror.js';
   import { SparkAudioInput, enumerateGuitarInputDevices } from './src/hardware/sparkAudio.js';
   import { SongWorkbenchController } from './src/songs/songWorkbench.js';
-  import { loadMasteryState, GRIP_STYLES } from './src/state/masteryStore.js';
+  import { loadMasteryState, saveMasteryState, getSongUnlockSkills, GRIP_STYLES } from './src/state/masteryStore.js';
   import { PersonalStudioController } from './src/studio/personalStudio.js';
+  import { DecoderStudioController } from './src/studio/decoderStudio.js';
+  import { loadAdaptedSongs } from './src/songs/songAdapter.js';
 
   import { LESSONS_BY_STAGE } from './src/lessons/curriculum.js';
   import { STYLE_CATEGORIES, LICKS_BY_STYLE } from './src/lessons/licksLibrary.js';
@@ -2512,6 +2516,7 @@
 
   let songWorkbench = null;
   let personalStudio = null;
+  let decoderStudio = null;
 
   function syncPauseButtons() {
     const pauseBtn = document.getElementById('pauseBtn');
@@ -2732,7 +2737,14 @@
       renderAll();
     },
     onModeChange: mode => switchAppMode(mode),
-    onFullNeckChange: isFull => syncTopbarNeckToggle(isFull),
+    onFullNeckChange: isFull => {
+      syncTopbarNeckToggle(isFull);
+      if (state.appMode === 'decoder' && decoderStudio) decoderStudio.render();
+    },
+    onOpenDecoder: (tab = 'decoder', opts = {}) => {
+      switchAppMode('decoder');
+      decoderStudio?.openTab(tab, opts);
+    },
     onOpenLegacyLab: (stageId, lessonIdx) => {
       personalStudio.stopPractice(true);
       songWorkbench.stop();
@@ -2764,9 +2776,82 @@
     onResetStyleMirror: () => styleMirror.reset()
   });
 
+  // Load any user-adapted songs from localStorage into the Song Workbench
+  const savedAdapted = loadAdaptedSongs();
+  if (savedAdapted.length) {
+    savedAdapted.forEach(s => {
+      if (!songWorkbench.songs.some(ex => ex.id === s.id)) {
+        songWorkbench.songs.push(s);
+      }
+    });
+  }
+
+  decoderStudio = new DecoderStudioController({
+    container: document.getElementById('decoderGymPanel'),
+    getSongs: () => songWorkbench.songs || [],
+    getActiveSong: () => personalStudio.getActiveSong(),
+    ensureAudioReady,
+    playNote: playCleanGuitarNote,
+    strumNotes,
+    getFullNeck: () => Boolean(personalStudio?.faFullNeck),
+    onToggleFullNeck: forceFull => personalStudio.toggleFullNeck(forceFull),
+    onLiveReadout: text => {
+      document.getElementById('liveNoteReadout').textContent = text;
+    },
+    onPracticeProgression: ({ title, chords, anchorFret }) => {
+      personalStudio.loadPracticeItem(
+        {
+          id: `skill:decoder:${chords.map(c => `${c.r}${c.q}`).join('-')}`,
+          kind: 'changes',
+          isCustomJam: true,
+          title,
+          subtitle: 'Generated directly from Harmony Decoder & Triad Gym',
+          chords,
+          anchorFret: anchorFret || 5,
+          startBpm: 72,
+          targetBpm: 94,
+          groovePattern: 'neosoul'
+        },
+        null
+      );
+      switchAppMode('practice');
+    },
+    onOpenSongInPlay: songId => {
+      masteryStore.profile.activeSongId = songId;
+      saveMasteryState(masteryStore);
+      songWorkbench.selectSong(songId);
+      switchAppMode('play');
+    },
+    onOpenSongInPractice: songId => {
+      const song = songWorkbench.songs.find(s => s.id === songId);
+      if (!song) return;
+      masteryStore.profile.activeSongId = song.id;
+      saveMasteryState(masteryStore);
+      const unlocks = getSongUnlockSkills(song, masteryStore);
+      if (unlocks[0]) personalStudio.loadPracticeItem(unlocks[0]);
+      switchAppMode('practice');
+    },
+    onSongAdapted: song => {
+      songWorkbench.songs = [song, ...songWorkbench.songs.filter(s => s.id !== song.id)];
+      masteryStore.profile.activeSongId = song.id;
+      saveMasteryState(masteryStore);
+      songWorkbench.selectSong(song.id);
+      switchAppMode('play');
+    },
+    onSongDeleted: songId => {
+      songWorkbench.songs = songWorkbench.songs.filter(s => s.id !== songId);
+      if (masteryStore.profile.activeSongId === songId && songWorkbench.songs[0]) {
+        masteryStore.profile.activeSongId = songWorkbench.songs[0].id;
+        saveMasteryState(masteryStore);
+        songWorkbench.selectSong(songWorkbench.songs[0].id);
+      }
+    }
+  });
+
   function switchAppMode(mode) {
     closeWorkoutView();
     stopLickPlayback();
+    decoderStudio?.stopAllAudio();
     if (mode !== 'play') songWorkbench.stop();
     if (mode !== 'practice') personalStudio.stopPractice(true);
     if (state.isPlaying) {
@@ -2861,6 +2946,9 @@
       }
     },
     onNoteOn: ({ midi, cents, source, deviceLabel, timestamp }) => {
+      if (state.appMode === 'decoder' && decoderStudio) {
+        decoderStudio.handleLiveGuitarPitch(midi);
+      }
       const preferredStrings =
         state.stringSet === 'all' ? [0, 1, 2, 3, 4, 5] : state.stringSet.split(',').map(Number);
       const pos = resolveDetectedMidiToFretboard(midi, state.voiceAnchorFret, preferredStrings);
@@ -2906,7 +2994,7 @@
     const btn = document.getElementById('topbarNeckToggleBtn');
     if (!btn) return;
     const mode = state.appMode || 'path';
-    btn.hidden = mode !== 'practice' && mode !== 'play';
+    btn.hidden = mode !== 'practice' && mode !== 'play' && mode !== 'decoder';
     btn.classList.toggle('is-full', isFull);
     btn.setAttribute('aria-pressed', String(isFull));
     btn.textContent = isFull ? '🔍 Zoomed Neck' : '🎸 Full Neck';
@@ -2935,10 +3023,12 @@
     }
 
     const myPathPanel = document.getElementById('myPathPanel');
+    const decoderPanel = document.getElementById('decoderGymPanel');
     const ytDock = document.getElementById('ytBackingDock');
     const practicePanel = document.getElementById('practiceRoomPanel');
     const playPanel = document.getElementById('playStagePanel');
     if (myPathPanel) myPathPanel.hidden = mode !== 'path';
+    if (decoderPanel) decoderPanel.hidden = mode !== 'decoder';
     if (ytDock) ytDock.hidden = !((mode === 'practice' || mode === 'play') && Boolean(personalStudio?.showYouTubeBacking));
     if (practicePanel) practicePanel.hidden = mode !== 'practice';
     if (playPanel) playPanel.hidden = mode !== 'play';
@@ -3891,6 +3981,8 @@
     renderFretboard();
     if (state.appMode === 'path') {
       personalStudio.renderMyPath();
+    } else if (state.appMode === 'decoder') {
+      decoderStudio?.render();
     } else if (state.appMode === 'practice') {
       personalStudio.renderPractice();
     } else if (state.appMode === 'play') {
@@ -4159,7 +4251,7 @@
         !document.getElementById('libraryModal').hidden ||
         document.activeElement?.matches('textarea, select, input') ||
         document.activeElement?.isContentEditable) return;
-    if (state.appMode === 'practice' || state.appMode === 'play') {
+    if (state.appMode === 'practice' || state.appMode === 'play' || state.appMode === 'decoder') {
       personalStudio.toggleFullNeck();
       e.preventDefault();
     }

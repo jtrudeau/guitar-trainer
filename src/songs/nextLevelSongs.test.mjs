@@ -16,6 +16,7 @@ test('All 16 curated songs (4 originals + 12 Next-Level studies) are musically v
     ids.add(song.id);
     assert.ok(validLanes.has(song.lane), `Invalid lane "${song.lane}" on ${song.id}`);
     assert.ok(song.unlocks && song.unlocks.length > 8, `Missing unlocks text on ${song.id}`);
+    assert.match(song.curatedYouTube?.videoId || '', /^[A-Za-z0-9_-]{11}$/, `Missing curated YouTube ID on ${song.id}`);
     assert.ok(song.bpm >= 50 && song.bpm <= 140, `BPM out of range on ${song.id}`);
     assert.equal(song.bars.length, 8, `Expected 8 bars on ${song.id}`);
     assert.ok(song.sections.length >= 2, `Expected >=2 sections on ${song.id}`);

@@ -1256,34 +1256,43 @@ button.pause-btn.paused-active { background: #e0ad60; color: #2f2115; }
   height: 158px;
 }
 
-/* Hide permanent left sidebar & legacy chrome in My Path, Practice, and Play! */
+/* Hide permanent left sidebar & legacy chrome in My Path, Decoder & Gym, Practice, and Play! */
 body[data-app-mode="path"] .studio-split-deck,
+body[data-app-mode="decoder"] .studio-split-deck,
 body[data-app-mode="practice"] .studio-split-deck,
 body[data-app-mode="play"] .studio-split-deck {
   grid-template-columns: minmax(0, 1fr) !important;
 }
 body[data-app-mode="path"] #librarySidebar,
+body[data-app-mode="decoder"] #librarySidebar,
 body[data-app-mode="practice"] #librarySidebar,
 body[data-app-mode="play"] #librarySidebar,
 body[data-app-mode="path"] .workspace-view-tabs,
+body[data-app-mode="decoder"] .workspace-view-tabs,
 body[data-app-mode="practice"] .workspace-view-tabs,
 body[data-app-mode="play"] .workspace-view-tabs,
 body[data-app-mode="path"] #quickStartGuide,
+body[data-app-mode="decoder"] #quickStartGuide,
 body[data-app-mode="practice"] #quickStartGuide,
 body[data-app-mode="play"] #quickStartGuide,
 body[data-app-mode="path"] #voiceLeadingPanel,
+body[data-app-mode="decoder"] #voiceLeadingPanel,
 body[data-app-mode="practice"] #voiceLeadingPanel,
 body[data-app-mode="play"] #voiceLeadingPanel,
 body[data-app-mode="path"] .detail-workspace #lessonStudio,
+body[data-app-mode="decoder"] .detail-workspace #lessonStudio,
 body[data-app-mode="practice"] .detail-workspace #lessonStudio,
 body[data-app-mode="play"] .detail-workspace #lessonStudio,
 body[data-app-mode="path"] .detail-workspace #licksStudio,
+body[data-app-mode="decoder"] .detail-workspace #licksStudio,
 body[data-app-mode="practice"] .detail-workspace #licksStudio,
 body[data-app-mode="play"] .detail-workspace #licksStudio,
 body[data-app-mode="path"] #songsStudio,
+body[data-app-mode="decoder"] #songsStudio,
 body[data-app-mode="practice"] #songsStudio,
 body[data-app-mode="play"] #songsStudio,
 body[data-app-mode="path"] #songReturnBanner,
+body[data-app-mode="decoder"] #songReturnBanner,
 body[data-app-mode="practice"] #songReturnBanner,
 body[data-app-mode="play"] #songReturnBanner {
   display: none !important;

@@ -529,27 +529,44 @@ export class YouTubeBackingController {
 export function renderYouTubeHeaderHtml({ yt, song, practiceItem = null, escapeText = s => String(s ?? '') }) {
   const searchUrl = buildSmartYouTubeSearchUrl(song, practiceItem);
   const hasVideo = Boolean(yt.videoId);
+  const curated = song?.curatedYouTube || null;
+  const showCuratedBanner = Boolean(curated && curated.videoId && yt.videoId !== curated.videoId);
+
   return `
     <div class="yt-backing-header">
       <div>
         <div class="fa-card-kicker" style="margin:0;">YOUTUBE BACKING TRACK · REAL BAND JAM</div>
         <div class="yt-backing-sub">${
           hasVideo
-            ? 'Saved for this song · Built-in synth mutes automatically when you press Play on YouTube.'
+            ? 'Ready to jam · Built-in synth mutes automatically when you press Play on YouTube.'
+            : curated
+            ? 'Verified backing track matched to this song — click once to load, or paste your own link.'
             : 'Paste any YouTube backing track URL to jam right alongside your TAB &amp; 3-Lane Fretboard.'
         }</div>
       </div>
       <div class="yt-header-actions">
-        <a class="yt-find-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer" title="Search YouTube for a backing track matching this song's exact key and tempo">🔎 Find Backing Track ↗</a>
+        <a class="yt-find-link" href="${searchUrl}" target="_blank" rel="noopener noreferrer" title="Search YouTube for another backing track matching this song">🔎 Find More ↗</a>
         <button type="button" class="yt-mini-btn" id="ytCloseDockBtn" title="Hide YouTube Backing Track panel">✕ Hide</button>
       </div>
     </div>
 
+    ${
+      showCuratedBanner
+        ? `<div class="yt-curated-banner">
+            <div>
+              <strong>🎵 Curated Backing Track Ready:</strong>
+              <span>${escapeText(curated.title)} <em>(${escapeText(curated.channel)})</em></span>
+            </div>
+            <button type="button" class="primary" id="ytLoadCuratedBtn" data-yt-curated-id="${escapeText(curated.videoId)}">▶ Load Backing Track</button>
+          </div>`
+        : ''
+    }
+
     <div class="yt-url-row">
       <input type="url" id="ytUrlInput" class="yt-url-input" value="${escapeText(yt.url || '')}"
-        placeholder="Paste YouTube URL (e.g. https://www.youtube.com/watch?v=... or youtu.be/...)"
+        placeholder="Or paste any custom YouTube URL (youtube.com/watch?v=... or youtu.be/...)"
         aria-label="YouTube backing track URL" />
-      <button type="button" id="ytLoadBtn" class="primary">Load Track</button>
+      <button type="button" id="ytLoadBtn" class="primary">Load URL</button>
       ${hasVideo ? '<button type="button" id="ytRemoveBtn" title="Remove saved backing track for this song">Clear</button>' : ''}
     </div>
 

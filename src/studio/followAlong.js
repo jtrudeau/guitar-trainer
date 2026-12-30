@@ -264,9 +264,11 @@ export function syncFollowAlongInPlace(container, seq, activeStepIdx, opts = {})
  */
 export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}) {
   const upAndDown = Boolean(opts.upAndDown);
+  const includeSeventh = Boolean(opts.includeSeventh) && (quality === 'dom7' || quality === 'min7' || quality === 'maj7');
   const isMinor = quality === 'min' || quality === 'min7' || quality === 'dim7';
   const thirdSemi = isMinor ? 3 : 4;
   const fifthSemi = quality === 'dim7' ? 6 : 7;
+  const seventhSemi = quality === 'maj7' ? 11 : 10;
 
   let baseFret6E = (root - (STRING_MIDI[5] % 12) + 12) % 12;
   if (root === 4) baseFret6E = 0;
@@ -278,6 +280,7 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
     const rootMidi = lowBase + rootFretLow;
     const thirdMidi = rootMidi + thirdSemi;
     const fifthMidi = rootMidi + fifthSemi;
+    const seventhMidi = rootMidi + seventhSemi;
 
     const place = (midi, preferredS) => {
       const fPref = midi - STRING_MIDI[preferredS];
@@ -294,7 +297,13 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
       : { ...place(thirdMidi, lowS), role: isMinor ? 'b3' : '3', isRoot: false };
     const n3 = { ...place(fifthMidi, highS), role: quality === 'dim7' ? 'b5' : '5', isRoot: false };
 
-    return [n1, n2, n3].map(n => ({
+    const list = [n1, n2, n3];
+    if (includeSeventh) {
+      const n4 = { ...place(seventhMidi, highS), role: quality === 'maj7' ? '7' : 'b7', isRoot: false };
+      if (n4.f <= 16) list.push(n4);
+    }
+
+    return list.map(n => ({
       ...n,
       lane: laneIdx,
       noteName: NOTES[n.midi % 12]
@@ -313,12 +322,17 @@ export function buildThreeLaneTriadSequence(root = 0, quality = 'maj', opts = {}
 
   const chordObj = { r: root, q: quality };
   const chordName = formatChordName(chordObj);
-  const triadNames = [NOTES[root], NOTES[(root + thirdSemi) % 12], NOTES[(root + fifthSemi) % 12]].join(' ');
+  const toneNames = [
+    NOTES[root],
+    NOTES[(root + thirdSemi) % 12],
+    NOTES[(root + fifthSemi) % 12],
+    ...(includeSeventh ? [NOTES[(root + seventhSemi) % 12]] : [])
+  ].join(' ');
 
   const rawGroups = [
-    { id: 'lane-1', lane: 0, label: `${chordName} · Lane 1`, shortLabel: `Lane 1 · ${triadNames}`, chord: chordObj, notes: lane1 },
-    { id: 'lane-2', lane: 1, label: `${chordName} · Lane 2`, shortLabel: `Lane 2 · ${triadNames}`, chord: chordObj, notes: lane2 },
-    { id: 'lane-3', lane: 2, label: `${chordName} · Fast lane`, shortLabel: `Fast lane · ${triadNames}`, chord: chordObj, notes: lane3 }
+    { id: 'lane-1', lane: 0, label: `${chordName} · Lane 1`, shortLabel: `Lane 1 · ${toneNames}`, chord: chordObj, notes: lane1 },
+    { id: 'lane-2', lane: 1, label: `${chordName} · Lane 2`, shortLabel: `Lane 2 · ${toneNames}`, chord: chordObj, notes: lane2 },
+    { id: 'lane-3', lane: 2, label: `${chordName} · Fast lane`, shortLabel: `Fast lane · ${toneNames}`, chord: chordObj, notes: lane3 }
   ];
 
   const steps = [];

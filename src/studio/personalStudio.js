@@ -31,6 +31,7 @@ import { escapeText } from '../songs/songWorkbench.js';
 import { chordLabel, gripDiagrams, motionCue } from './score.js';
 import { playPosition, passageIndices, practicePassage, rememberLocalSong, localSongLink } from './passage.js';
 import { renderBarsToAsciiTab, SONG_LANES } from '../songs/songLibrary.js';
+import { analyzeProgression } from '../theory/harmonyDecoder.js';
 import {
   buildThreeLaneTriadSequence,
   buildChordChangeSequence,
@@ -72,6 +73,7 @@ export class PersonalStudioController {
     onApplyGripStyle,
     onModeChange,
     onFullNeckChange,
+    onOpenDecoder,
     onOpenLegacyLab,
     onOpenWorkout,
     onLiveReadout,
@@ -122,6 +124,7 @@ export class PersonalStudioController {
     this.onApplyGripStyle = onApplyGripStyle;
     this.onModeChange = onModeChange;
     this.onFullNeckChange = onFullNeckChange;
+    this.onOpenDecoder = onOpenDecoder;
     this.onOpenLegacyLab = onOpenLegacyLab;
     this.onOpenWorkout = onOpenWorkout;
     this.onLiveReadout = onLiveReadout;
@@ -951,6 +954,24 @@ export class PersonalStudioController {
         ${example ? '' : `<span class="path-target">${activeGrip.label} · ${progress ? 'Best clean ' + progress + ' BPM · ' : ''}Target ${primarySkill.targetBpm} BPM</span>`}
         ${songMastery.sessionsCount ? `<span>${songBadge.label}</span>` : ''}
       </div>
+      <div class="dg-journey-strip" aria-label="Mastery studio tools">
+        <button type="button" class="dg-journey-card" data-open-decoder="decoder">
+          <span class="dg-j-icon">🎯</span>
+          <div><strong>Circle Decoder</strong><span>See this song’s key &amp; chords</span></div>
+        </button>
+        <button type="button" class="dg-journey-card" data-open-decoder="intervals">
+          <span class="dg-j-icon">👂</span>
+          <div><strong>Interval Gym</strong><span>Train your ear &amp; neck shapes</span></div>
+        </button>
+        <button type="button" class="dg-journey-card" data-open-decoder="triads">
+          <span class="dg-j-icon">🔺</span>
+          <div><strong>Triad &amp; Arp Gym</strong><span>3 inversions &amp; 3-lane sweeps</span></div>
+        </button>
+        <button type="button" class="dg-journey-card" data-open-decoder="adapt">
+          <span class="dg-j-icon">✨</span>
+          <div><strong>Adapt Any Song</strong><span>Turn any chord sheet or TAB into a lesson</span></div>
+        </button>
+      </div>
       <div class="path-notes">
       ${example ? '' : `<div class="score-row"><div><strong>${secondarySkill.title}</strong><p>Phrase · ${secondaryBadge.label}</p></div>
         <button type="button" data-start-practice-unlock="1">Practice phrase →</button></div>`}
@@ -1150,7 +1171,7 @@ export class PersonalStudioController {
               )
               .join('')}
             <button type="button" class="${item.kind === 'lanes' ? 'active-preset' : ''}" id="openThreeLanesBtn">3-Lane Arpeggios</button>
-            <button type="button" id="practiceYoutubeBtn" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Jam along with a real YouTube backing track (with 0.5×–1.0× speed & A–B loop)">▶ YouTube Backing${this.youtubeBacking.videoId ? ' ●' : ''}</button>
+            <button type="button" id="practiceYoutubeBtn" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Jam along with a real YouTube backing track (with 0.5×–1.0× speed & A–B loop)">▶ YouTube Backing${this.youtubeBacking.videoId || activeSong?.curatedYouTube ? ' ●' : ''}</button>
             <button type="button" data-open-library="${item.kind === 'lick' ? 'licks' : 'songs'}">Change ${item.kind === 'lick' ? 'phrase' : 'song'}</button>
             <button type="button" id="practiceNeckBtn" class="${this.faFullNeck ? 'active-toggle' : ''}" aria-pressed="${this.faFullNeck}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full neck'}</button>
           </div>
@@ -1226,6 +1247,7 @@ export class PersonalStudioController {
     const effectiveBpm = Math.max(30, Math.round((song.bpm || 88) * (this.songWorkbench.speedPercent / 100)));
     const songMastery = getItemMastery(this.masteryStore, `song:${song.id}`, song.bpm);
     const badge = getMasteryBadgeMeta(songMastery.status, songMastery.bestCleanBpm);
+    const harmonicAnalysis = !example && song.bars?.length ? analyzeProgression(song.bars.map(b => b.chord)) : null;
 
     const barEvents = activeBar?.events || [];
     const tabText =
@@ -1306,6 +1328,24 @@ export class PersonalStudioController {
 
       <!-- Clean Section Pills + Spacious Bar Strip -->
       <div class="play-chart-card">
+        ${
+          harmonicAnalysis
+            ? `<div class="play-harmony-ribbon">
+                <div class="play-harmony-meta">
+                  <span class="fa-card-kicker" style="margin:0;">HARMONY DECODED · ${escapeText(harmonicAnalysis.keyLabel)}</span>
+                  <div class="dg-roman-ribbon">
+                    ${harmonicAnalysis.romanNumerals
+                      .slice(this.songWorkbench.loopStartBar, Math.min(harmonicAnalysis.romanNumerals.length, this.songWorkbench.loopStartBar + 4))
+                      .map(
+                        rn => `<span class="dg-roman-chip ${rn.diatonic ? '' : 'is-borrowed'}" title="${escapeText(rn.functionTag)}"><em>${rn.numeral}</em> <strong>${escapeText(rn.symbol)}</strong></span>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+                <button type="button" class="yt-mini-btn" id="playOpenDecoderBtn" title="Inspect this song's key & chords on the Circle of Fifths Decoder">🎯 Decode Key</button>
+              </div>`
+            : ''
+        }
         <div class="play-chart-top">
           <div class="song-sections-row" style="margin:0;">
             ${(song.sections || [])
@@ -1339,7 +1379,7 @@ export class PersonalStudioController {
       <div class="play-layer-toggles">
         <button type="button" data-play-toggle="tab" class="${this.playShowTab ? 'active-toggle' : ''}">${this.playShowTab ? 'Hide Follow-Along' : 'Follow-Along TAB & Neck'}</button>
         <button type="button" data-play-toggle="neck" class="${this.faFullNeck ? 'active-toggle' : ''}" title="Smoothly zoom between active frets and the full 0–15 neck (Key: N)">${this.faFullNeck ? '🔍 Zoomed neck' : '🎸 Full 15-fret neck'}</button>
-        <button type="button" data-play-toggle="youtube" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Embed any YouTube backing track with speed & A–B looping">▶ YouTube Backing${this.youtubeBacking.videoId ? ' ●' : ''}</button>
+        <button type="button" data-play-toggle="youtube" class="${this.showYouTubeBacking ? 'active-toggle' : ''}" title="Embed or load this song's verified YouTube backing track with speed & A–B looping">▶ YouTube Backing${this.youtubeBacking.videoId || song.curatedYouTube ? ' ●' : ''}</button>
         <button type="button" data-play-toggle="import" class="${this.playShowImport ? 'active-toggle' : ''}">Import .gp / MP3</button>
         <button type="button" data-play-toggle="mirror" class="${this.playShowMirror ? 'active-toggle' : ''}">Style Mirror</button>
         <details class="tone-note"><summary>Sound setup</summary>${escapeText(song.sparkToneTip || '')}</details>
@@ -1593,7 +1633,7 @@ export class PersonalStudioController {
             
             <h3>Library &amp; Lab</h3>
           </div>
-          ${this.libraryTab === 'songs' ? '<button type="button" data-lib-import>Add song</button>' : ''}
+          ${this.libraryTab === 'songs' ? '<button type="button" data-lib-adapt>✨ Adapt Song</button><button type="button" data-lib-import>Import file</button>' : ''}
           <button type="button" data-close-library="true">✕ Close</button>
         </header>
         <div class="lib-toolbar">
@@ -1673,6 +1713,12 @@ export class PersonalStudioController {
           this.loadPracticeItem(unlocks[idx]);
           if (this.onModeChange) this.onModeChange('practice');
         }
+        return;
+      }
+
+      const decoderBtn = e.target.closest('[data-open-decoder]');
+      if (decoderBtn) {
+        this.onOpenDecoder?.(decoderBtn.dataset.openDecoder || 'decoder', { syncToActiveSong: true });
         return;
       }
 
@@ -1982,6 +2028,10 @@ export class PersonalStudioController {
         this.practiceCurrentChange();
         return;
       }
+      if (target.closest('#playOpenDecoderBtn')) {
+        this.onOpenDecoder?.('decoder', { syncToActiveSong: true });
+        return;
+      }
       if (target.closest('#playLogCleanPassBtn')) {
         const song = this.songWorkbench.getActiveSong();
         const effBpm = Math.max(30, Math.round((song.bpm || 88) * (this.songWorkbench.speedPercent / 100)));
@@ -2117,6 +2167,17 @@ export class PersonalStudioController {
         this.toggleYouTubeBacking(false);
         return;
       }
+      const curatedBtn = target.closest('#ytLoadCuratedBtn');
+      if (curatedBtn) {
+        const vid = curatedBtn.dataset.ytCuratedId;
+        if (vid) {
+          this.youtubeBacking.loadFromInput(`https://www.youtube.com/watch?v=${vid}`);
+          const mode = this.getAppState().appMode;
+          if (mode === 'practice') this.renderPractice();
+          else if (mode === 'play') this.renderPlay();
+        }
+        return;
+      }
       if (target.closest('#ytLoadBtn')) {
         const inp = this.ytDockContainer.querySelector('#ytUrlInput');
         if (inp) {
@@ -2219,6 +2280,11 @@ export class PersonalStudioController {
       const target = e.target;
       if (target.closest('[data-close-library]')) {
         this.closeLibrary();
+        return;
+      }
+      if (target.closest('[data-lib-adapt]')) {
+        this.closeLibrary();
+        this.onOpenDecoder?.('adapt');
         return;
       }
       if (target.closest('[data-lib-import]')) {
